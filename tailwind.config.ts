@@ -1,30 +1,31 @@
 import type { Config } from 'tailwindcss';
 
+// Colors resolve to the theme tokens in app/globals.css, so components never branch on theme.
+const channels = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
   darkMode: 'class',
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/**/*.{ts,tsx}', './data/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        midnight: {
-          50: '#f7f7f7',
-          100: '#ececec',
-          200: '#d1d1d1',
-          300: '#aaaaaa',
-          400: '#7f7f7f',
-          500: '#4a4a4a',
-          600: '#343434',
-          700: '#262626',
-          800: '#171717',
-          900: '#0f0f0f',
-          950: '#050505'
-        }
+        canvas: channels('canvas'),
+        fg: channels('fg'),
+        'fg-muted': channels('fg-muted'),
+        accent: channels('accent'),
+        glass: 'var(--glass)',
+        'glass-strong': 'var(--glass-strong)',
+        stroke: 'var(--stroke)'
       },
-      boxShadow: {
-        soft: '0 22px 60px rgba(0, 0, 0, 0.34)'
+      borderRadius: {
+        tile: '20px',
+        inner: '12px'
       },
       backgroundImage: {
-        'mesh-dark': 'radial-gradient(circle at top left, rgba(91, 125, 255, 0.14), transparent 30%), radial-gradient(circle at top right, rgba(15, 34, 72, 0.75), transparent 25%), linear-gradient(180deg, #07101f 0%, #030712 60%, #02050c 100%)'
+        'accent-gradient': 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)'
+      },
+      fontFamily: {
+        sans: ['var(--font-archivo)', 'Segoe UI', 'Arial', 'sans-serif']
       }
     }
   },
