@@ -148,7 +148,8 @@ export function HomePage() {
 
 /* ───────────────────────────── Hero ───────────────────────────── */
 
-const rolePhrases = ['Full Stack Developer', ...focusAreas.slice(1).map((area) => area.title)];
+// Phrases typed out above the name in the hero (the first is the one screen readers announce).
+const rolePhrases = ['Full Stack Developer', 'AI Applications', 'Video Editing', 'System Development'];
 
 function HeroSection() {
   const { copy } = usePortfolio();
