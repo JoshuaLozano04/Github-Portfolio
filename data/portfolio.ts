@@ -12,9 +12,9 @@ export type Project = {
 
 export type LocaleCopy = {
   nav: {
-    home: string;
-    projects: string;
     about: string;
+    projects: string;
+    contact: string;
   };
   theme: {
     night: string;
@@ -56,7 +56,7 @@ export type LocaleCopy = {
 
 /* Export single-language copy (English) — translation feature removed */
 export const portfolioCopy: LocaleCopy = {
-  nav: { home: 'Home', projects: 'Projects', about: 'About' },
+  nav: { about: 'About', projects: 'Projects', contact: 'Contact' },
   theme: { night: 'Night mode', dark: 'Dark mode' },
   hero: {
     eyebrow: 'Professional Portfolio',

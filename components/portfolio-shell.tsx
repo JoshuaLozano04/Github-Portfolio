@@ -2,10 +2,10 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { usePathname } from 'next/navigation';
 import { ArrowUp, Moon, Sun } from 'lucide-react';
 import type { LocaleCopy } from "@/data/portfolio";
 import { useTheme } from '@/components/theme-provider';
+import { SECTION_IDS } from '@/lib/sections';
 
 type PortfolioShellProps = {
   copy: LocaleCopy;
@@ -22,8 +22,8 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 
 export function PortfolioShell({ copy, children }: PortfolioShellProps) {
   const { theme, toggleTheme } = useTheme();
-  const pathname = usePathname();
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [activeSection, setActiveSection] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = "en";
@@ -33,6 +33,16 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
     const update = () => {
       const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 280;
       setShowScrollTop(nearBottom && window.scrollY > window.innerHeight);
+
+      // The active section is the last one whose top has passed 40% of the viewport.
+      // Contact is short and sits at the very end, so it may never reach that line: treat the bottom as contact.
+      const marker = window.innerHeight * 0.4;
+      let current: string | null = null;
+      for (const id of Object.values(SECTION_IDS)) {
+        const section = document.getElementById(id);
+        if (section && section.getBoundingClientRect().top <= marker) current = id;
+      }
+      setActiveSection(nearBottom && window.scrollY > 0 ? SECTION_IDS.contact : current);
     };
 
     let frameId = 0;
@@ -50,7 +60,7 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
-  }, [pathname]);
+  }, []);
 
   const value = useMemo<PortfolioContextValue>(() => ({ theme, toggleTheme, copy }), [copy, theme, toggleTheme]);
 
@@ -61,7 +71,7 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
           <a href="#main" className="sr-only z-50 rounded-full bg-accent px-4 py-2 font-medium text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
             Skip to content
           </a>
-          <PortfolioHeader pathname={pathname} />
+          <PortfolioHeader activeSection={activeSection} />
           <div id="main">{children}</div>
           <AnimatePresence initial={false}>
             {showScrollTop && (
@@ -97,16 +107,16 @@ export function usePortfolio() {
   return context;
 }
 
-/* A single floating glass pill. Three short links fit even at 320px, so there is no mobile menu. */
-function PortfolioHeader({ pathname }: { pathname: string }) {
+/* A single floating glass pill linking to the page's sections. Three short links fit even at 320px, so there is no mobile menu. */
+function PortfolioHeader({ activeSection }: { activeSection: string | null }) {
   const { theme, toggleTheme, copy } = usePortfolio();
   const { mounted } = useTheme();
 
   const links = [
-    { href: '/', label: copy.nav.home, active: pathname === '/' },
-    { href: '/projects', label: copy.nav.projects, active: pathname.startsWith('/projects') },
-    { href: '/about', label: copy.nav.about, active: pathname.startsWith('/about') }
-  ];
+    { id: SECTION_IDS.about, label: copy.nav.about },
+    { id: SECTION_IDS.projects, label: copy.nav.projects },
+    { id: SECTION_IDS.contact, label: copy.nav.contact }
+  ].map((link) => ({ ...link, href: `/#${link.id}`, active: activeSection === link.id }));
 
   const themeLabel = theme === 'midnight' ? 'Switch to light mode' : 'Switch to dark mode';
   const ThemeIcon = !mounted || theme === 'midnight' ? Sun : Moon;
@@ -120,7 +130,7 @@ function PortfolioHeader({ pathname }: { pathname: string }) {
               <li key={link.href}>
                 <a
                   href={link.href}
-                  aria-current={link.active ? 'page' : undefined}
+                  aria-current={link.active ? 'location' : undefined}
                   className={`inline-flex min-h-10 items-center rounded-full px-3 text-[0.95rem] font-medium sm:px-4 transition-colors duration-150 ${
                     link.active ? 'bg-glass-strong text-fg shadow-[inset_0_0_0_1px_var(--stroke)]' : 'text-fg-muted hover:text-fg'
                   }`}

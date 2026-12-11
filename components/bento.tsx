@@ -21,24 +21,12 @@ type TileProps = {
   className?: string;
   /** Position in the page-load stagger. */
   index?: number;
-  href?: string;
   labelledBy?: string;
 };
 
-export function Tile({ children, className = '', index = 0, href, labelledBy }: TileProps) {
-  const classes = `glass tile-in rounded-tile p-6 ${className}`;
-  const style = { '--i': index } as CSSProperties;
-
-  if (href) {
-    return (
-      <a href={href} className={`${classes} block transition-colors duration-200 hover:border-accent/40`} style={style}>
-        {children}
-      </a>
-    );
-  }
-
+export function Tile({ children, className = '', index = 0, labelledBy }: TileProps) {
   return (
-    <section className={classes} style={style} aria-labelledby={labelledBy}>
+    <section className={`glass tile-in rounded-tile p-6 ${className}`} style={{ '--i': index } as CSSProperties} aria-labelledby={labelledBy}>
       {children}
     </section>
   );
@@ -50,14 +38,6 @@ export function TileLabel({ id, children, as: Tag = 'h2' }: { id?: string; child
     <Tag id={id} className="text-sm font-medium text-fg-muted">
       {children}
     </Tag>
-  );
-}
-
-export function PageTitle({ children, id }: { children: ReactNode; id?: string }) {
-  return (
-    <h1 id={id} className="w-display text-[clamp(2.25rem,6vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.03em]">
-      {children}
-    </h1>
   );
 }
 
@@ -105,11 +85,11 @@ const categoryIcons: Record<ProjectCategory, ComponentType<{ className?: string;
 };
 
 /* Screenshots (carousel or single image), or a quiet placeholder for projects without any. */
-export function ProjectMedia({ project, still = false }: { project: Project; still?: boolean }) {
+export function ProjectMedia({ project }: { project: Project }) {
   const images = Array.isArray(project.image) ? project.image : typeof project.image === 'string' ? [project.image] : [];
 
   let content: ReactNode;
-  if (images.length > 1 && !still) {
+  if (images.length > 1) {
     content = <ImageCarousel images={images} title={project.title} />;
   } else if (images.length > 0) {
     content = (
@@ -133,11 +113,10 @@ export function ProjectMedia({ project, still = false }: { project: Project; sti
   return <div className="overflow-hidden rounded-inner border border-stroke bg-canvas/50">{content}</div>;
 }
 
-function ProjectMeta({ project, showYear = true }: { project: Project; showYear?: boolean }) {
+function ProjectMeta({ project }: { project: Project }) {
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-muted">
       <span className="rounded-full bg-accent/15 px-2.5 py-0.5 font-medium text-accent">{project.category}</span>
-      {showYear ? <span>{project.year}</span> : null}
       <span>{project.role}</span>
     </p>
   );
@@ -162,41 +141,13 @@ export function ProjectTile({ project, index }: { project: Project; index: numbe
       <ProjectMedia project={project} />
       <div className="flex flex-1 flex-col gap-3 px-1 pb-1">
         <h3 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h3>
-        <ProjectMeta project={project} showYear={false} />
+        <ProjectMeta project={project} />
         <p className="text-fg-muted">{project.summary}</p>
         <div className="mt-auto pt-1">
           <StackLine tech={project.tech} />
         </div>
       </div>
     </article>
-  );
-}
-
-/* Large home tile for the newest project. */
-export function FeaturedProjectTile({ project, index, className = '' }: { project: Project; index: number; className?: string }) {
-  return (
-    <article className={`glass tile-in grid gap-5 rounded-tile p-4 md:p-5 ${className}`} style={{ '--i': index } as CSSProperties}>
-      <ProjectMedia project={project} />
-      <div className="grid gap-3 px-1 pb-1">
-        <h3 className="text-xl font-semibold tracking-[-0.01em]">{project.title}</h3>
-        <ProjectMeta project={project} />
-        <p className="max-w-[62ch] text-fg-muted">{project.summary}</p>
-        <StackLine tech={project.tech} />
-      </div>
-    </article>
-  );
-}
-
-/* Small home tile: a still thumbnail and the key facts, linking to the full list. */
-export function CompactProjectTile({ project, index, className = '' }: { project: Project; index: number; className?: string }) {
-  return (
-    <Tile href="/projects" index={index} className={`grid content-start gap-4 !p-4 ${className}`}>
-      <ProjectMedia project={project} still />
-      <div className="grid gap-2 px-1 pb-1">
-        <h3 className="font-semibold leading-snug">{project.title}</h3>
-        <ProjectMeta project={project} />
-      </div>
-    </Tile>
   );
 }
 
