@@ -22,7 +22,7 @@ const config: Config = {
         inner: '12px'
       },
       backgroundImage: {
-        'accent-gradient': 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)'
+        'accent-gradient': 'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)'
       },
       fontFamily: {
         sans: ['var(--font-archivo)', 'Segoe UI', 'Arial', 'sans-serif']

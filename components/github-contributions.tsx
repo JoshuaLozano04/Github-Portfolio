@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { animate, motion, useReducedMotion } from 'framer-motion';
 import type { GitHubContributionData } from '@/lib/github-card';
 
 type GitHubProfile = {
@@ -56,7 +57,7 @@ export function GitHubContributions({ username }: { username: string }) {
         <p className="text-fg-muted">
           {data ? (
             <>
-              <span className="text-2xl font-semibold tracking-[-0.02em] text-fg">{data.totalContributions}</span> contributions in the last year
+              <CountUp value={data.totalContributions} className="text-2xl font-semibold tabular-nums tracking-[-0.02em] text-fg" /> contributions in the last year
             </>
           ) : (
             'Loading contribution activity'
@@ -82,11 +83,18 @@ export function GitHubContributions({ username }: { username: string }) {
   );
 }
 
+/* Fills in week by week, left to right, each time it scrolls into view. */
 function CalendarGrid({ data }: { data: GitHubContributionData }) {
   const columnCount = useMemo(() => Math.max(...data.days.map((day) => day.col)) + 1, [data.days]);
+  const reduceMotion = useReducedMotion();
+  const [inView, setInView] = useState(false);
+  const filled = inView || reduceMotion;
 
   return (
-    <div
+    <motion.div
+      onViewportEnter={() => setInView(true)}
+      onViewportLeave={() => setInView(false)}
+      viewport={{ amount: 0.3 }}
       role="img"
       aria-label={`${data.totalContributions} GitHub contributions in the last year`}
       className="grid min-w-[640px] gap-[3px]"
@@ -112,11 +120,36 @@ function CalendarGrid({ data }: { data: GitHubContributionData }) {
         <span
           key={day.date}
           title={`${day.date}: level ${day.level}`}
-          className={`aspect-square rounded-[3px] ${LEVEL_CLASSES[day.level] ?? LEVEL_CLASSES[0]}`}
-          style={{ gridRow: day.row + 2, gridColumn: day.col + 2 }}
+          className={`aspect-square rounded-[3px] transition-[opacity,transform] duration-500 ease-out ${LEVEL_CLASSES[day.level] ?? LEVEL_CLASSES[0]} ${
+            filled ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+          }`}
+          style={{ gridRow: day.row + 2, gridColumn: day.col + 2, transitionDelay: filled ? `${day.col * 14 + day.row * 6}ms` : '0ms' }}
         />
       ))}
-    </div>
+    </motion.div>
+  );
+}
+
+/* Counts up from zero whenever it comes into view; GitHub's total arrives as text such as "1,204". */
+function CountUp({ value, className }: { value: string; className: string }) {
+  const target = Number(value.replace(/[^\d]/g, '')) || 0;
+  const reduceMotion = useReducedMotion();
+  const [inView, setInView] = useState(false);
+  const [shown, setShown] = useState(target);
+
+  useEffect(() => {
+    if (reduceMotion || !inView) {
+      setShown(target);
+      return;
+    }
+    const controls = animate(0, target, { duration: 1.4, ease: [0.22, 1, 0.36, 1], onUpdate: (latest) => setShown(Math.round(latest)) });
+    return () => controls.stop();
+  }, [inView, reduceMotion, target]);
+
+  return (
+    <motion.span className={className} onViewportEnter={() => setInView(true)} onViewportLeave={() => setInView(false)}>
+      {shown.toLocaleString('en-US')}
+    </motion.span>
   );
 }
 

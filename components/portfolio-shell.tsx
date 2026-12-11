@@ -18,31 +18,38 @@ type PortfolioContextValue = {
   copy: LocaleCopy;
 };
 
+/* A full-screen section as read from the DOM (see SnapSection in portfolio-sections.tsx). */
+type SnapSectionInfo = { id: string; nav: string | null };
+
 const PortfolioContext = createContext<PortfolioContextValue | null>(null);
+
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
 
 export function PortfolioShell({ copy, children }: PortfolioShellProps) {
   const { theme, toggleTheme } = useTheme();
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const [activeSection, setActiveSection] = useState<string | null>(null);
+  const [sections, setSections] = useState<SnapSectionInfo[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     document.documentElement.lang = "en";
   }, []);
 
+  // Track which full-screen section is in view: it drives the nav highlight and the scroll-to-top button.
   useEffect(() => {
-    const update = () => {
-      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 280;
-      setShowScrollTop(nearBottom && window.scrollY > window.innerHeight);
+    const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-snap-section]'));
+    setSections(elements.map((element) => ({ id: element.id, nav: element.dataset.nav ?? null })));
 
-      // The active section is the last one whose top has passed 40% of the viewport.
-      // Contact is short and sits at the very end, so it may never reach that line: treat the bottom as contact.
+    const update = () => {
       const marker = window.innerHeight * 0.4;
-      let current: string | null = null;
-      for (const id of Object.values(SECTION_IDS)) {
-        const section = document.getElementById(id);
-        if (section && section.getBoundingClientRect().top <= marker) current = id;
-      }
-      setActiveSection(nearBottom && window.scrollY > 0 ? SECTION_IDS.contact : current);
+      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let current = 0;
+      elements.forEach((element, index) => {
+        if (element.getBoundingClientRect().top <= marker) current = index;
+      });
+      // The last section can be shorter than the screen and never reach the marker.
+      setActiveIndex(nearBottom && window.scrollY > 0 ? elements.length - 1 : current);
     };
 
     let frameId = 0;
@@ -62,7 +69,24 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
     };
   }, []);
 
+  // Cursor spotlight: one listener feeds --mx/--my to whichever .spotlight tile is under a mouse pointer.
+  useEffect(() => {
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('.spotlight') : null;
+      if (!tile) return;
+      const bounds = tile.getBoundingClientRect();
+      tile.style.setProperty('--mx', `${event.clientX - bounds.left}px`);
+      tile.style.setProperty('--my', `${event.clientY - bounds.top}px`);
+    };
+
+    document.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => document.removeEventListener('pointermove', handlePointerMove);
+  }, []);
+
   const value = useMemo<PortfolioContextValue>(() => ({ theme, toggleTheme, copy }), [copy, theme, toggleTheme]);
+  const activeNav = sections[activeIndex]?.nav ?? null;
+  const showScrollTop = sections.length > 0 && activeIndex === sections.length - 1;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -71,7 +95,7 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
           <a href="#main" className="sr-only z-50 rounded-full bg-accent px-4 py-2 font-medium text-canvas focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
             Skip to content
           </a>
-          <PortfolioHeader activeSection={activeSection} />
+          <PortfolioHeader activeNav={activeNav} />
           <div id="main">{children}</div>
           <AnimatePresence initial={false}>
             {showScrollTop && (
@@ -79,15 +103,12 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
                 key="scroll-top"
                 type="button"
                 aria-label="Scroll to top of page"
-                onClick={() => {
-                  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                  window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-                }}
+                onClick={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
                 className="glass fixed bottom-5 right-5 z-40 grid h-11 w-11 place-items-center rounded-full text-fg transition-colors hover:border-accent/40"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 12 }}
+                transition={{ duration: 0.25 }}
               >
                 <ArrowUp aria-hidden="true" className="h-4 w-4" />
               </motion.button>
@@ -107,8 +128,11 @@ export function usePortfolio() {
   return context;
 }
 
-/* A single floating glass pill linking to the page's sections. Three short links fit even at 320px, so there is no mobile menu. */
-function PortfolioHeader({ activeSection }: { activeSection: string | null }) {
+/*
+  A floating glass pill linking to the page's sections; the highlight slides to the section in view.
+  Fixed rather than sticky so it never takes space from the full-screen sections.
+*/
+function PortfolioHeader({ activeNav }: { activeNav: string | null }) {
   const { theme, toggleTheme, copy } = usePortfolio();
   const { mounted } = useTheme();
 
@@ -116,41 +140,63 @@ function PortfolioHeader({ activeSection }: { activeSection: string | null }) {
     { id: SECTION_IDS.about, label: copy.nav.about },
     { id: SECTION_IDS.projects, label: copy.nav.projects },
     { id: SECTION_IDS.contact, label: copy.nav.contact }
-  ].map((link) => ({ ...link, href: `/#${link.id}`, active: activeSection === link.id }));
+  ];
 
   const themeLabel = theme === 'midnight' ? 'Switch to light mode' : 'Switch to dark mode';
   const ThemeIcon = !mounted || theme === 'midnight' ? Sun : Moon;
 
   return (
-    <header className="pointer-events-none sticky top-0 z-30 flex justify-center px-4 pt-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center px-4 pt-4">
       <div className="glass pointer-events-auto flex items-center gap-1 rounded-full p-1">
         <nav aria-label="Main">
           <ul className="flex items-center gap-1">
-            {links.map((link) => (
-              <li key={link.href}>
-                <a
-                  href={link.href}
-                  aria-current={link.active ? 'location' : undefined}
-                  className={`inline-flex min-h-10 items-center rounded-full px-3 text-[0.95rem] font-medium sm:px-4 transition-colors duration-150 ${
-                    link.active ? 'bg-glass-strong text-fg shadow-[inset_0_0_0_1px_var(--stroke)]' : 'text-fg-muted hover:text-fg'
-                  }`}
-                >
-                  {link.label}
-                </a>
-              </li>
-            ))}
+            {links.map((link) => {
+              const active = activeNav === link.id;
+              return (
+                <li key={link.id}>
+                  <a
+                    href={`/#${link.id}`}
+                    aria-current={active ? 'location' : undefined}
+                    className={`relative inline-flex min-h-10 items-center rounded-full px-3 text-[0.95rem] font-medium transition-colors duration-150 sm:px-4 ${
+                      active ? 'text-fg' : 'text-fg-muted hover:text-fg'
+                    }`}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="nav-active"
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-glass-strong shadow-[inset_0_0_0_1px_var(--stroke)]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    ) : null}
+                    <span className="relative">{link.label}</span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </nav>
         <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-stroke" />
-        <button
+        <motion.button
           type="button"
           onClick={toggleTheme}
           aria-label={themeLabel}
           title={themeLabel}
           className="grid h-10 w-10 place-items-center rounded-full text-fg-muted transition-colors hover:text-fg"
+          whileTap={{ rotate: 90, scale: 0.9 }}
         >
-          <ThemeIcon aria-hidden="true" className="h-[18px] w-[18px]" />
-        </button>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={theme}
+              initial={{ rotate: -90, opacity: 0 }}
+              animate={{ rotate: 0, opacity: 1 }}
+              exit={{ rotate: 90, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ThemeIcon aria-hidden="true" className="h-[18px] w-[18px]" />
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
       </div>
     </header>
   );

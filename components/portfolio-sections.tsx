@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion, useSpring } from 'framer-motion';
 import type { CSSProperties, ReactNode } from 'react';
-import { GraduationCap, Mail, MapPin } from 'lucide-react';
+import { ChevronDown, GraduationCap, Mail, MapPin } from 'lucide-react';
 import { FaAws, FaGithub, FaJava, FaLinkedinIn } from 'react-icons/fa6';
 import {
   SiCss,
@@ -25,7 +26,7 @@ import {
   SiVercel
 } from 'react-icons/si';
 import { usePortfolio } from '@/components/portfolio-shell';
-import { BentoGrid, LinkButton, ProjectTile, StackGroups, Tile, TileLabel, pageWidth, type StackGroup } from '@/components/bento';
+import { BentoGrid, LinkButton, ProjectTile, SegmentedTabs, SkillGroups, StackedTabPanels, Tile, TileLabel, pageWidth, revealProps, type StackGroup } from '@/components/bento';
 import { GitHubContributions } from '@/components/github-contributions';
 import type { Project } from '@/data/portfolio';
 import { SECTION_IDS } from '@/lib/sections';
@@ -102,75 +103,194 @@ function useEducation() {
 
 function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <h2 id={id} className="text-2xl font-semibold tracking-[-0.02em] md:text-[1.75rem]">
+    <motion.h2 id={id} className="mb-5 text-2xl font-semibold tracking-[-0.02em] md:text-[1.75rem]" {...revealProps(0)}>
       {children}
-    </h2>
+    </motion.h2>
   );
 }
 
-/* The whole portfolio: hero, about, projects, then GitHub activity and contact. */
+type SnapSectionProps = {
+  id: string;
+  /** Which nav link this section belongs to (several sections can share one). */
+  nav?: (typeof SECTION_IDS)[keyof typeof SECTION_IDS];
+  labelledBy: string;
+  className?: string;
+  children: ReactNode;
+};
+
+/* One full-screen stop. On tablet/desktop the page locks onto each of these (see .snap-section in globals.css). */
+function SnapSection({ id, nav, labelledBy, className = '', children }: SnapSectionProps) {
+  return (
+    <section
+      id={id}
+      data-snap-section=""
+      data-nav={nav}
+      aria-labelledby={labelledBy}
+      className={`snap-section flex min-h-[100svh] flex-col justify-center pb-10 pt-[5.25rem] ${className}`}
+    >
+      <div className={pageWidth}>{children}</div>
+    </section>
+  );
+}
+
+/* The whole portfolio as a stack of full-screen sections. */
 export function HomePage() {
   return (
-    <main className={`${pageWidth} grid gap-20 pb-24 pt-10 md:gap-24 md:pt-14`}>
+    <main>
       <HeroSection />
       <AboutSection />
+      <SkillsSection />
       <ProjectsSection />
-      <ActivityAndContactSection />
+      <ContactSection />
     </main>
   );
 }
 
+/* ───────────────────────────── Hero ───────────────────────────── */
+
+const rolePhrases = ['Full Stack Developer', ...focusAreas.slice(1).map((area) => area.title)];
+
 function HeroSection() {
   const { copy } = usePortfolio();
+  const words = copy.hero.title.split(' ');
 
   return (
-    <BentoGrid>
-      <Tile index={0} labelledBy="hero-title" className="flex flex-col justify-between gap-10 p-7 md:col-span-4 md:p-9 lg:col-span-8 lg:p-10">
-        <div>
-          <p className="text-fg-muted">Full Stack Developer</p>
-          <h1 id="hero-title" className="w-display mt-2 text-[clamp(2.25rem,5.4vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.035em]">
-            {copy.hero.title}
-          </h1>
-          <p className="mt-6 max-w-[60ch] text-[1.0625rem] leading-relaxed text-fg-muted">{copy.hero.summary}</p>
+    <SnapSection id="top" labelledBy="hero-title" className="relative">
+      <BentoGrid>
+        {/* The hero animates with CSS (tile-in, word-mask) so it is visible before JavaScript loads. */}
+        <div
+          className="glass spotlight tile-in flex flex-col justify-between gap-10 rounded-tile p-7 md:col-span-4 md:p-9 lg:col-span-8 lg:p-10"
+          style={staggerStyle(0)}
+        >
+          <div>
+            <RoleCycler phrases={rolePhrases} />
+            <h1 id="hero-title" className="w-display mt-2 text-[clamp(2.25rem,5.4vw,4.25rem)] font-semibold leading-[1.02] tracking-[-0.035em]">
+              {words.map((word, index) => (
+                <span key={`${word}-${index}`}>
+                  <span className="word-mask">
+                    <span style={{ '--w': index } as CSSProperties}>{word}</span>
+                  </span>
+                  {index < words.length - 1 ? ' ' : null}
+                </span>
+              ))}
+            </h1>
+            <p className="mt-6 max-w-[60ch] text-[1.0625rem] leading-relaxed text-fg-muted">{copy.hero.summary}</p>
+          </div>
+          <ul className="flex flex-wrap gap-2.5">
+            {contactLinks.map((link, index) => (
+              <li key={link.label}>
+                <LinkButton {...link} variant={index === 0 ? 'primary' : 'glass'} />
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="flex flex-wrap gap-2.5">
-          {contactLinks.map((link, index) => (
-            <li key={link.label}>
-              <LinkButton {...link} variant={index === 0 ? 'primary' : 'glass'} />
-            </li>
-          ))}
-        </ul>
-      </Tile>
 
-      <div className="glass tile-in overflow-hidden rounded-tile p-2 md:col-span-2 lg:col-span-4" style={staggerStyle(1)}>
-        {/*
-          The studio portrait has a flat grey backdrop. A soft-light indigo wash pulls it toward the
-          site palette, and in dark mode the dark suit fades into the tile so the photo has no hard bottom edge.
-        */}
-        <div className="relative h-full overflow-hidden rounded-[14px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/profile.jpg"
-            alt="Portrait of Melchizedek Joshua Lozano"
-            className="aspect-[4/3] h-full w-full object-cover object-[center_20%] md:aspect-auto"
-          />
-          <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(160deg,rgba(99,102,241,0.35),rgba(124,58,237,0.15)_60%,transparent)] mix-blend-soft-light" />
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-canvas/80 to-transparent dark:block" />
+        <div className="glass tile-in rounded-tile p-2 md:col-span-2 lg:col-span-4" style={staggerStyle(1)}>
+          <TiltCard className="relative h-full overflow-hidden rounded-[14px]">
+            {/*
+              The studio portrait has a flat grey backdrop. A soft-light blue wash pulls it toward the
+              site palette, and in dark mode the dark suit fades into the tile so the photo has no hard bottom edge.
+            */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/profile.jpg"
+              alt="Portrait of Melchizedek Joshua Lozano"
+              className="aspect-[4/3] h-full w-full object-cover object-[center_20%] md:aspect-auto"
+            />
+            <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(160deg,rgba(37,99,235,0.3),rgba(30,58,138,0.15)_60%,transparent)] mix-blend-soft-light" />
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-canvas/80 to-transparent dark:block" />
+          </TiltCard>
         </div>
-      </div>
-    </BentoGrid>
+      </BentoGrid>
+
+      <a
+        href={`#${SECTION_IDS.about}`}
+        className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1 text-sm text-fg-muted transition-colors hover:text-fg md:flex"
+      >
+        <span>Scroll</span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 animate-[scroll-cue_1.8s_ease-in-out_infinite]" />
+      </a>
+    </SnapSection>
   );
 }
+
+/* Types out each phrase, pauses, deletes it, then moves to the next. Screen readers get the first phrase only. */
+function RoleCycler({ phrases }: { phrases: string[] }) {
+  const reduceMotion = useReducedMotion();
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [length, setLength] = useState(phrases[0].length);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+
+    const phrase = phrases[phraseIndex];
+    const fullyTyped = !deleting && length === phrase.length;
+    const fullyDeleted = deleting && length === 0;
+    const delay = fullyTyped ? 2200 : fullyDeleted ? 300 : deleting ? 35 : 75;
+
+    const timer = setTimeout(() => {
+      if (fullyTyped) {
+        setDeleting(true);
+      } else if (fullyDeleted) {
+        setDeleting(false);
+        setPhraseIndex((current) => (current + 1) % phrases.length);
+      } else {
+        setLength((current) => current + (deleting ? -1 : 1));
+      }
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [deleting, length, phraseIndex, phrases, reduceMotion]);
+
+  return (
+    <p className="min-h-[1.6em] text-fg-muted">
+      <span className="sr-only">{phrases[0]}</span>
+      <span aria-hidden="true">
+        {phrases[phraseIndex].slice(0, length)}
+        <span className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] bg-accent motion-safe:animate-[caret-blink_1s_steps(1)_infinite]" />
+      </span>
+    </p>
+  );
+}
+
+/* Tilts its content toward the mouse with a spring; does nothing for touch or reduced motion. */
+function TiltCard({ className, children }: { className: string; children: ReactNode }) {
+  const reduceMotion = useReducedMotion();
+  const rotateX = useSpring(0, { stiffness: 180, damping: 18 });
+  const rotateY = useSpring(0, { stiffness: 180, damping: 18 });
+
+  return (
+    <motion.div
+      className={className}
+      style={{ rotateX, rotateY, transformPerspective: 900 }}
+      onPointerMove={(event) => {
+        if (reduceMotion || event.pointerType !== 'mouse') return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        rotateY.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 12);
+        rotateX.set(-((event.clientY - bounds.top) / bounds.height - 0.5) * 12);
+      }}
+      onPointerLeave={() => {
+        rotateX.set(0);
+        rotateY.set(0);
+      }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* ───────────────────────────── About ──────────────────────────── */
 
 function AboutSection() {
   const { copy } = usePortfolio();
   const education = useEducation();
 
   return (
-    <section id={SECTION_IDS.about} aria-labelledby="about-heading" className="grid scroll-mt-24 gap-5">
+    <SnapSection id={SECTION_IDS.about} nav={SECTION_IDS.about} labelledBy="about-heading">
       <SectionHeading id="about-heading">{copy.nav.about}</SectionHeading>
       <BentoGrid>
-        <Tile index={2} labelledBy="about-title" className="p-7 md:col-span-6 md:p-9 lg:col-span-8">
+        <Tile index={1} labelledBy="about-title" className="p-7 md:col-span-6 md:p-9 lg:col-span-8">
           <h3 id="about-title" className="w-display max-w-[20ch] text-[clamp(1.75rem,3.4vw,2.5rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
             Building modern and scalable digital experiences.
           </h3>
@@ -186,10 +306,10 @@ function AboutSection() {
 
         {/* Two short fact tiles stacked beside the intro, so neither has to stretch. */}
         <div className="grid gap-4 md:col-span-6 md:grid-cols-2 lg:col-span-4 lg:grid-cols-1 lg:grid-rows-2">
-          <FactTile index={3} icon={<MapPin aria-hidden="true" />} label="Based in">
+          <FactTile index={2} icon={<MapPin aria-hidden="true" />} label="Based in">
             <p className="text-lg font-semibold leading-snug">{copy.hero.location}</p>
           </FactTile>
-          <FactTile index={4} icon={<GraduationCap aria-hidden="true" />} label="Studying">
+          <FactTile index={3} icon={<GraduationCap aria-hidden="true" />} label="Studying">
             <p className="text-lg font-semibold leading-snug">{education.school}</p>
             <p className="mt-1 text-sm text-fg-muted">
               {education.degree}, {education.major}
@@ -198,55 +318,96 @@ function AboutSection() {
           </FactTile>
         </div>
 
-        <ListTile index={5} id="focus-title" title="Quick overview" items={focusAreas} className="md:col-span-3 lg:col-span-6" />
-        <ListTile index={6} id="strengths-title" title="How I work" items={strengths} className="md:col-span-3 lg:col-span-6" />
-
-        <Tile index={7} labelledBy="skills-title" className="md:col-span-6 lg:col-span-12">
-          <h3 id="skills-title" className="text-xl font-semibold tracking-[-0.01em]">
-            {copy.hero.toolsTitle}
-          </h3>
-          <p className="mt-1 text-fg-muted">{copy.hero.toolsDescription}</p>
-          <div className="mt-6">
-            <StackGroups groups={stackGroups} layout="columns" />
-          </div>
-        </Tile>
+        <OverviewTile />
       </BentoGrid>
-    </section>
+    </SnapSection>
   );
 }
 
 /* Small fact tile: icon beside a label and value, vertically centered. */
 function FactTile({ index, icon, label, children }: { index: number; icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="glass tile-in flex items-center gap-4 rounded-tile p-6" style={staggerStyle(index)}>
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/15 text-accent [&>svg]:h-[18px] [&>svg]:w-[18px]">{icon}</span>
+    <motion.div className="glass spotlight flex items-center gap-4 rounded-tile p-6" {...revealProps(index)}>
+      <motion.span
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/15 text-accent [&>svg]:h-[18px] [&>svg]:w-[18px]"
+        whileHover={{ rotate: [0, -12, 12, 0], transition: { duration: 0.5 } }}
+      >
+        {icon}
+      </motion.span>
       <div>
         <p className="text-sm text-fg-muted">{label}</p>
         <div className="mt-1">{children}</div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
-/* A titled 2×2 list of short items, used for focus areas and working strengths. */
-function ListTile({ index, id, title, items, className }: { index: number; id: string; title: string; items: { title: string; description: string }[]; className: string }) {
+const overviewTabs = [
+  { id: 'focus', label: 'Quick overview', items: focusAreas },
+  { id: 'strengths', label: 'How I work', items: strengths }
+];
+
+/* Focus areas and working strengths share one tile; tabs swap between them. */
+function OverviewTile() {
+  const [activeId, setActiveId] = useState(overviewTabs[0].id);
+
   return (
-    <Tile index={index} labelledBy={id} className={className}>
-      <TileLabel id={id} as="h3">
-        {title}
-      </TileLabel>
-      <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-        {items.map((item) => (
-          <div key={item.title}>
-            <dt className="font-semibold">{item.title}</dt>
-            <dd className="mt-0.5 text-sm leading-relaxed text-fg-muted">{item.description}</dd>
-          </div>
-        ))}
-      </dl>
+    <Tile index={4} className="md:col-span-6 lg:col-span-12">
+      <SegmentedTabs idPrefix="overview" label="About details" tabs={overviewTabs} activeId={activeId} onChange={setActiveId} />
+      <div className="mt-5">
+        <StackedTabPanels
+          idPrefix="overview"
+          activeId={activeId}
+          panels={overviewTabs.map((tab) => ({
+            id: tab.id,
+            content: (
+              <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+                {tab.items.map((item) => (
+                  <div key={item.title}>
+                    <dt className="font-semibold">{item.title}</dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-fg-muted">{item.description}</dd>
+                  </div>
+                ))}
+              </dl>
+            )
+          }))}
+        />
+      </div>
     </Tile>
   );
 }
 
+/* Skills and GitHub activity share one screen: both show what I can do. */
+function SkillsSection() {
+  const { copy } = usePortfolio();
+
+  return (
+    <SnapSection id="skills" nav={SECTION_IDS.about} labelledBy="skills-title">
+      <BentoGrid>
+        <Tile index={0} labelledBy="skills-title" className="p-7 md:col-span-6 md:p-8 lg:col-span-12">
+          <h2 id="skills-title" className="text-2xl font-semibold tracking-[-0.02em] md:text-[1.75rem]">
+            {copy.hero.toolsTitle}
+          </h2>
+          <p className="mt-1 text-fg-muted">{copy.hero.toolsDescription}</p>
+          <div className="mt-6">
+            <SkillGroups groups={stackGroups} />
+          </div>
+        </Tile>
+
+        <Tile index={1} labelledBy="github-title" className="p-7 md:col-span-6 md:p-8 lg:col-span-12">
+          <TileLabel id="github-title">GitHub activity</TileLabel>
+          <div className="mt-4">
+            <GitHubContributions username={GITHUB_USERNAME} />
+          </div>
+        </Tile>
+      </BentoGrid>
+    </SnapSection>
+  );
+}
+
+/* ─────────────────────────── Projects ─────────────────────────── */
+
+/* All projects in one section; year tabs swap which two are shown. */
 function ProjectsSection() {
   const { copy } = usePortfolio();
 
@@ -264,59 +425,64 @@ function ProjectsSection() {
     return groups;
   }, [copy.projects]);
 
+  const [activeYear, setActiveYear] = useState(projectsByYear[0]?.year ?? '');
+  const activeGroup = projectsByYear.find((group) => group.year === activeYear) ?? projectsByYear[0];
+
   return (
-    <section id={SECTION_IDS.projects} aria-labelledby="projects-heading" className="grid scroll-mt-24 gap-8">
-      <SectionHeading id="projects-heading">{copy.nav.projects}</SectionHeading>
-      {projectsByYear.map((group) => (
-        <section key={group.year} aria-labelledby={`year-${group.year}`} className="grid gap-4">
-          <h3 id={`year-${group.year}`} className="flex items-baseline gap-3 text-lg font-semibold">
-            {group.year}{' '}
-            <span className="text-sm font-normal text-fg-muted">
-              {group.projects.length} {group.projects.length === 1 ? 'project' : 'projects'}
-            </span>
-          </h3>
-          <div className="grid gap-4 md:grid-cols-2">
-            {group.projects.map((project, index) => (
-              <ProjectTile key={`${project.title}-${project.year}`} project={project} index={index} />
-            ))}
-          </div>
-        </section>
-      ))}
-    </section>
+    <SnapSection id={SECTION_IDS.projects} nav={SECTION_IDS.projects} labelledBy="projects-heading">
+      <motion.div className="mb-3 flex flex-wrap items-center justify-between gap-4" {...revealProps(0)}>
+        <h2 id="projects-heading" className="text-2xl font-semibold tracking-[-0.02em] md:text-[1.75rem]">
+          {copy.nav.projects}
+        </h2>
+        <SegmentedTabs
+          idPrefix="projects"
+          label="Project year"
+          tabs={projectsByYear.map((group) => ({ id: group.year, label: group.year }))}
+          activeId={activeGroup?.year ?? ''}
+          onChange={setActiveYear}
+        />
+      </motion.div>
+      <StackedTabPanels
+        idPrefix="projects"
+        activeId={activeGroup?.year ?? ''}
+        panels={projectsByYear.map((group) => ({
+          id: group.year,
+          content: (
+            <div className="grid h-full gap-4 md:grid-cols-2">
+              {group.projects.map((project, index) => (
+                <ProjectTile key={`${project.title}-${project.year}`} project={project} index={index + 1} />
+              ))}
+            </div>
+          )
+        }))}
+      />
+    </SnapSection>
   );
 }
 
-function ActivityAndContactSection() {
+/* ─────────────────────────── Contact ──────────────────────────── */
+
+/* The closing screen: one centered call to action inside a slowly rotating glow border. */
+function ContactSection() {
   const { copy } = usePortfolio();
 
   return (
-    <BentoGrid>
-      <Tile labelledBy="github-title" className="md:col-span-6 lg:col-span-8">
-        <TileLabel id="github-title">GitHub activity</TileLabel>
-        <div className="mt-4">
-          <GitHubContributions username={GITHUB_USERNAME} />
-        </div>
-      </Tile>
-
-      <section
-        id={SECTION_IDS.contact}
-        aria-labelledby="contact-title"
-        className="glass tile-in flex scroll-mt-24 flex-col justify-between gap-6 rounded-tile p-6 md:col-span-6 lg:col-span-4"
-      >
-        <div>
-          <h2 id="contact-title" className="text-2xl font-semibold tracking-[-0.02em]">
+    <SnapSection id={SECTION_IDS.contact} nav={SECTION_IDS.contact} labelledBy="contact-title">
+      <motion.div className="glow-ring mx-auto max-w-3xl" {...revealProps(0)}>
+        <div className="spotlight rounded-[19px] bg-canvas/95 px-6 py-14 text-center backdrop-blur-xl md:px-14 md:py-20">
+          <h2 id="contact-title" className="w-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
             {copy.hero.ctaTitle}
           </h2>
-          <p className="mt-3 text-fg-muted">{copy.hero.ctaDescription}</p>
+          <p className="mx-auto mt-5 max-w-[52ch] text-lg leading-relaxed text-fg-muted">{copy.hero.ctaDescription}</p>
+          <ul className="mt-9 flex flex-wrap justify-center gap-3">
+            {contactLinks.map((link, index) => (
+              <li key={link.label}>
+                <LinkButton {...link} label={index === 0 ? copy.hero.ctaButton : link.label} variant={index === 0 ? 'primary' : 'glass'} />
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="flex flex-wrap gap-2.5">
-          {contactLinks.map((link, index) => (
-            <li key={link.label}>
-              <LinkButton {...link} label={index === 0 ? copy.hero.ctaButton : link.label} variant={index === 0 ? 'primary' : 'glass'} />
-            </li>
-          ))}
-        </ul>
-      </section>
-    </BentoGrid>
+      </motion.div>
+    </SnapSection>
   );
 }

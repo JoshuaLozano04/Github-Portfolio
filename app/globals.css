@@ -10,38 +10,47 @@
 :root,
 html[data-theme='midnight'] {
   color-scheme: dark;
-  --canvas: 11 13 20;            /* #0B0D14 */
-  --fg: 237 238 243;             /* #EDEEF3 */
-  --fg-muted: 154 157 176;       /* #9A9DB0 */
-  --accent: 165 180 252;         /* #A5B4FC indigo-300 */
-  --glass: rgba(255, 255, 255, 0.045);
-  --glass-strong: rgba(255, 255, 255, 0.08);
-  --stroke: rgba(255, 255, 255, 0.09);
-  --highlight: rgba(255, 255, 255, 0.06);
-  --glow-a: rgba(79, 70, 229, 0.22);
-  --glow-b: rgba(124, 58, 237, 0.16);
-  --glass-fallback: rgba(22, 24, 34, 0.92);
+  --canvas: 5 7 12;              /* #05070C near-black */
+  --fg: 242 244 247;             /* #F2F4F7 */
+  --fg-muted: 142 153 171;       /* #8E99AB */
+  --accent: 96 165 250;          /* #60A5FA blue-400 */
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-strong: rgba(255, 255, 255, 0.07);
+  --stroke: rgba(255, 255, 255, 0.08);
+  --highlight: rgba(255, 255, 255, 0.05);
+  --glow-a: rgba(37, 99, 235, 0.18);
+  --glow-b: rgba(29, 78, 216, 0.12);
+  --glass-fallback: rgba(14, 17, 24, 0.94);
 }
 
 html[data-theme='ink'] {
   color-scheme: light;
-  --canvas: 245 246 250;         /* #F5F6FA */
-  --fg: 18 19 26;                /* #12131A */
-  --fg-muted: 85 90 110;         /* #555A6E */
-  --accent: 79 70 229;           /* #4F46E5 */
-  --glass: rgba(255, 255, 255, 0.65);
-  --glass-strong: rgba(255, 255, 255, 0.85);
-  --stroke: rgba(15, 23, 42, 0.08);
+  --canvas: 247 248 250;         /* #F7F8FA */
+  --fg: 10 13 20;                /* #0A0D14 */
+  --fg-muted: 75 85 99;          /* #4B5563 */
+  --accent: 29 78 216;           /* #1D4ED8 blue-700 */
+  --glass: rgba(255, 255, 255, 0.7);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --stroke: rgba(10, 13, 20, 0.08);
   --highlight: rgba(255, 255, 255, 0.9);
-  --glow-a: rgba(99, 102, 241, 0.14);
-  --glow-b: rgba(139, 92, 246, 0.1);
-  --glass-fallback: rgba(255, 255, 255, 0.95);
+  --glow-a: rgba(37, 99, 235, 0.1);
+  --glow-b: rgba(29, 78, 216, 0.06);
+  --glass-fallback: rgba(255, 255, 255, 0.96);
 }
 
 @layer base {
+  /*
+    The page scrollbar is hidden: the section lock and the nav pill already show position.
+    Scrolling still works with wheel, trackpad, keyboard and touch.
+  */
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar {
+    display: none;
   }
 
   body {
@@ -55,16 +64,31 @@ html[data-theme='ink'] {
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Two static glows behind everything: the color the glass tiles pick up. */
-  body::before {
+  /* Two slowly drifting glows behind everything: the color the glass tiles pick up. */
+  body::before,
+  body::after {
     content: '';
     position: fixed;
-    inset: 0;
     z-index: -1;
     pointer-events: none;
-    background:
-      radial-gradient(40rem 32rem at 12% 8%, var(--glow-a), transparent 70%),
-      radial-gradient(36rem 30rem at 92% 78%, var(--glow-b), transparent 70%);
+    width: 46rem;
+    height: 38rem;
+    border-radius: 9999px;
+    filter: blur(20px);
+  }
+
+  body::before {
+    top: -12rem;
+    left: -10rem;
+    background: radial-gradient(closest-side, var(--glow-a), transparent);
+    animation: glow-drift-a 26s ease-in-out infinite alternate;
+  }
+
+  body::after {
+    right: -12rem;
+    bottom: -14rem;
+    background: radial-gradient(closest-side, var(--glow-b), transparent);
+    animation: glow-drift-b 32s ease-in-out infinite alternate;
   }
 
   a {
@@ -103,10 +127,85 @@ html[data-theme='ink'] {
     }
   }
 
-  /* Page-load entrance for bento tiles; --i sets the stagger order. Pure CSS so content never waits on JS. */
+  /*
+    Cursor spotlight on glass tiles. The shell sets --mx/--my on whichever .spotlight is under the pointer.
+    Uses an inset box-shadow-free overlay so it never affects layout.
+  */
+  .spotlight {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .spotlight::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), rgb(var(--accent) / 0.13), transparent 65%);
+    transition: opacity 300ms ease;
+  }
+
+  .spotlight:hover::before {
+    opacity: 1;
+  }
+
+  /* Hero name: each word slides up out of its own mask, staggered by --w. CSS-only so it plays before hydration. */
+  .word-mask {
+    display: inline-block;
+    overflow: hidden;
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+    vertical-align: top;
+  }
+
+  .word-mask > span {
+    display: inline-block;
+    animation: word-up 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--w, 0) * 90ms + 150ms);
+  }
+
+  /*
+    Closing call-to-action frame: a 1px border made of a conic gradient that slowly rotates.
+    The child must have an opaque background so only the 1px edge shows the gradient.
+  */
+  .glow-ring {
+    position: relative;
+    border-radius: 20px;
+    padding: 1px;
+    background: conic-gradient(
+      from var(--ring-angle),
+      var(--stroke) 0deg,
+      rgb(var(--accent) / 0.9) 70deg,
+      rgba(37, 99, 235, 0.85) 130deg,
+      var(--stroke) 200deg,
+      var(--stroke) 360deg
+    );
+    animation: ring-spin 7s linear infinite;
+  }
+
+  /* Page-load entrance for the hero tiles; --i sets the stagger order. Pure CSS so content never waits on JS. */
   .tile-in {
     animation: tile-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(var(--i, 0) * 50ms);
+  }
+}
+
+/*
+  Section lock: on tablet/desktop-sized screens each full-height section snaps into place,
+  and scroll-snap-stop makes one scroll gesture move exactly one section.
+  Phones scroll freely, since their sections are taller than the screen.
+*/
+@media (min-width: 768px) and (min-height: 600px) {
+  html {
+    scroll-snap-type: y mandatory;
+  }
+
+  .snap-section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 }
 
@@ -125,6 +224,57 @@ html[data-theme='ink'] {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@property --ring-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ring-spin {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+
+@keyframes word-up {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes glow-drift-a {
+  to {
+    transform: translate(18vw, 22vh) scale(1.15);
+  }
+}
+
+@keyframes glow-drift-b {
+  to {
+    transform: translate(-20vw, -18vh) scale(1.1);
+  }
+}
+
+@keyframes scroll-cue {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translateY(6px);
+    opacity: 1;
+  }
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
   }
 }
 

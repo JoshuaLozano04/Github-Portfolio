@@ -1,16 +1,38 @@
 'use client';
 
-import type { ComponentType, CSSProperties, ReactNode } from 'react';
+import { useRef } from 'react';
+import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
+import { motion, type Variants } from 'framer-motion';
 import { Gamepad2, Globe, Monitor, Smartphone, Sparkles } from 'lucide-react';
 import type { Project, ProjectCategory } from '@/data/portfolio';
 import { ImageCarousel } from '@/components/image-carousel';
+import { premiumEase } from '@/lib/motion';
 
 /*
-  Presentational primitives for the minimal bento layout.
-  Tiles are the only glass surfaces; everything inside them stays flat and quiet.
+  Presentational primitives for the bento layout.
+  Tiles are the only glass surfaces. They animate in every time their section comes into view
+  (viewport `once: false`), so each section lock replays its entrance.
 */
 
 export const pageWidth = 'mx-auto w-[min(1200px,calc(100%-32px))]';
+
+/* How much of an element must be visible before it plays its entrance. */
+const REVEAL_VIEWPORT = { amount: 0.25 } as const;
+
+const tileVariants: Variants = {
+  hidden: { opacity: 0, y: 28, scale: 0.97 },
+  visible: (index: number = 0) => ({
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.65, delay: index * 0.08, ease: premiumEase }
+  })
+};
+
+/** Motion props that make an element replay its entrance whenever it scrolls into view. */
+export function revealProps(index = 0) {
+  return { variants: tileVariants, custom: index, initial: 'hidden', whileInView: 'visible', viewport: REVEAL_VIEWPORT } as const;
+}
 
 export function BentoGrid({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`grid grid-cols-1 gap-4 md:grid-cols-6 lg:grid-cols-12 ${className}`}>{children}</div>;
@@ -19,16 +41,16 @@ export function BentoGrid({ children, className = '' }: { children: ReactNode; c
 type TileProps = {
   children: ReactNode;
   className?: string;
-  /** Position in the page-load stagger. */
+  /** Position in the section's entrance stagger. */
   index?: number;
   labelledBy?: string;
 };
 
 export function Tile({ children, className = '', index = 0, labelledBy }: TileProps) {
   return (
-    <section className={`glass tile-in rounded-tile p-6 ${className}`} style={{ '--i': index } as CSSProperties} aria-labelledby={labelledBy}>
+    <motion.section className={`glass spotlight rounded-tile p-6 ${className}`} aria-labelledby={labelledBy} {...revealProps(index)}>
       {children}
-    </section>
+    </motion.section>
   );
 }
 
@@ -57,19 +79,30 @@ export function Chip({ children, icon }: { children: ReactNode; icon?: ReactNode
   );
 }
 
-export function StackGroups({ groups, layout = 'stacked' }: { groups: StackGroup[]; layout?: 'stacked' | 'columns' }) {
+const chipListVariants: Variants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.035, delayChildren: 0.15 } }
+};
+
+const chipVariants: Variants = {
+  hidden: { opacity: 0, y: 10, scale: 0.85 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 24 } }
+};
+
+/* Skill groups side by side as compact chips that pop in one by one when the list comes into view. */
+export function SkillGroups({ groups }: { groups: StackGroup[] }) {
   return (
-    <div className={layout === 'columns' ? 'grid gap-6 md:grid-cols-3' : 'grid gap-5'}>
+    <div className="grid gap-6 md:grid-cols-3">
       {groups.map((group) => (
         <div key={group.title}>
-          <h3 className="text-sm text-fg-muted">{group.title}</h3>
-          <ul className="mt-2.5 flex flex-wrap gap-2">
+          <h3 className="text-sm font-medium text-fg-muted">{group.title}</h3>
+          <motion.ul className="mt-3 flex flex-wrap gap-2" variants={chipListVariants} initial="hidden" whileInView="visible" viewport={REVEAL_VIEWPORT}>
             {group.items.map(({ label, Icon }) => (
-              <li key={label}>
-                <Chip icon={<Icon aria-hidden="true" className="h-3.5 w-3.5 text-fg-muted" />}>{label}</Chip>
-              </li>
+              <motion.li key={label} variants={chipVariants}>
+                <Chip icon={<Icon aria-hidden="true" className="h-3.5 w-3.5 text-accent" />}>{label}</Chip>
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         </div>
       ))}
     </div>
@@ -84,7 +117,7 @@ const categoryIcons: Record<ProjectCategory, ComponentType<{ className?: string;
   Game: Gamepad2
 };
 
-/* Screenshots (carousel or single image), or a quiet placeholder for projects without any. */
+/* Screenshots (carousel or single image), or a gently floating category icon for projects without any. */
 export function ProjectMedia({ project }: { project: Project }) {
   const images = Array.isArray(project.image) ? project.image : typeof project.image === 'string' ? [project.image] : [];
 
@@ -103,7 +136,14 @@ export function ProjectMedia({ project }: { project: Project }) {
     content = (
       <div className="grid aspect-[16/9] place-items-center bg-accent/[0.06]">
         <div className="grid justify-items-center gap-2 text-center">
-          <Icon aria-hidden="true" className="h-7 w-7 text-accent" />
+          <motion.span
+            aria-hidden="true"
+            className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent"
+            animate={{ y: [0, -8, 0], rotate: [0, -4, 0] }}
+            transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <Icon className="h-7 w-7" />
+          </motion.span>
           <span className="text-sm text-fg-muted">{project.year} project</span>
         </div>
       </div>
@@ -134,20 +174,23 @@ function StackLine({ tech }: { tech: string[] }) {
   );
 }
 
-/* Equal tile used on the Projects page. */
 export function ProjectTile({ project, index }: { project: Project; index: number }) {
   return (
-    <article className="glass tile-in flex flex-col gap-4 rounded-tile p-4" style={{ '--i': index } as CSSProperties}>
+    <motion.article
+      className="glass spotlight flex flex-col gap-3 rounded-tile p-3.5 transition-[border-color] duration-300 hover:border-accent/30"
+      {...revealProps(index)}
+      whileHover={{ y: -4, transition: { duration: 0.25, ease: premiumEase } }}
+    >
       <ProjectMedia project={project} />
-      <div className="flex flex-1 flex-col gap-3 px-1 pb-1">
-        <h3 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h3>
+      <div className="flex flex-1 flex-col gap-2.5 px-1 pb-1">
+        <h4 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h4>
         <ProjectMeta project={project} />
-        <p className="text-fg-muted">{project.summary}</p>
+        <p className="text-[0.95rem] leading-relaxed text-fg-muted">{project.summary}</p>
         <div className="mt-auto pt-1">
           <StackLine tech={project.tech} />
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -162,17 +205,112 @@ type LinkButtonProps = {
 export function LinkButton({ href, label, icon, variant = 'glass', external = false }: LinkButtonProps) {
   const styles =
     variant === 'primary'
-      ? 'bg-accent-gradient text-white hover:brightness-110'
+      ? 'bg-accent-gradient text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,0.55)] hover:brightness-110'
       : 'glass text-fg hover:border-accent/40';
 
   return (
-    <a
+    <motion.a
       href={href}
       {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-medium transition duration-150 ${styles}`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-medium transition-[filter,border-color] duration-150 ${styles}`}
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 22 }}
     >
       {icon ? <span className="shrink-0 [&>svg]:h-4 [&>svg]:w-4">{icon}</span> : null}
       <span>{label}</span>
-    </a>
+    </motion.a>
+  );
+}
+
+type Tab = { id: string; label: string };
+
+type TabsProps = {
+  /** Prefix for the tab/panel ids and the sliding indicator's layout id; must be unique on the page. */
+  idPrefix: string;
+  label: string;
+  tabs: Tab[];
+  activeId: string;
+  onChange: (id: string) => void;
+};
+
+/* Segmented tabs with a sliding indicator. Follows the ARIA tabs pattern (arrow keys move between tabs). */
+export function SegmentedTabs({ idPrefix, label, tabs, activeId, onChange }: TabsProps) {
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    onChange(tabs[next].id);
+    tabRefs.current[next]?.focus();
+  };
+
+  return (
+    <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-full border border-stroke bg-glass-strong p-1">
+      {tabs.map((tab, index) => {
+        const active = tab.id === activeId;
+        return (
+          <button
+            key={tab.id}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`${idPrefix}-tab-${tab.id}`}
+            aria-selected={active}
+            aria-controls={`${idPrefix}-panel-${tab.id}`}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(tab.id)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={`relative min-h-9 rounded-full px-4 text-[0.95rem] font-medium transition-colors duration-200 ${active ? 'text-canvas' : 'text-fg-muted hover:text-fg'}`}
+          >
+            {active ? (
+              <motion.span
+                layoutId={`${idPrefix}-indicator`}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-fg"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+              />
+            ) : null}
+            <span className="relative">{tab.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/*
+  Panels for SegmentedTabs. Every panel is rendered in the same grid cell, so the block is always as tall
+  as its tallest panel and switching tabs never changes the layout height; the active panel fades and
+  slides in while the others are hidden and made inert.
+*/
+export function StackedTabPanels({ idPrefix, activeId, panels }: { idPrefix: string; activeId: string; panels: { id: string; content: ReactNode }[] }) {
+  const activeIndex = panels.findIndex((panel) => panel.id === activeId);
+
+  return (
+    <div className="grid [grid-template-areas:'stack']">
+      {panels.map((panel, index) => {
+        const active = index === activeIndex;
+        return (
+          <motion.div
+            key={panel.id}
+            role="tabpanel"
+            id={`${idPrefix}-panel-${panel.id}`}
+            aria-labelledby={`${idPrefix}-tab-${panel.id}`}
+            aria-hidden={!active}
+            inert={!active}
+            className={`[grid-area:stack] ${active ? '' : 'pointer-events-none'}`}
+            initial={false}
+            animate={{ opacity: active ? 1 : 0, x: active ? 0 : index < activeIndex ? -32 : 32 }}
+            transition={{ duration: 0.35, ease: premiumEase }}
+          >
+            {panel.content}
+          </motion.div>
+        );
+      })}
+    </div>
   );
 }
