@@ -97,8 +97,16 @@ html[data-theme='ink'] {
     text-decoration: none;
   }
 
-  ::selection {
-    background: rgb(var(--accent) / 0.35);
+  /* Text on the page cannot be highlighted. Form fields, if any are added, stay selectable so they remain editable. */
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
   }
 
   :focus-visible {
