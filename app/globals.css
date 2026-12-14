@@ -21,6 +21,7 @@ html[data-theme='midnight'] {
   --glow-a: rgba(37, 99, 235, 0.18);
   --glow-b: rgba(29, 78, 216, 0.12);
   --glass-fallback: rgba(14, 17, 24, 0.94);
+  --circuit: rgba(148, 178, 230, 0.11);
 }
 
 html[data-theme='ink'] {
@@ -36,6 +37,7 @@ html[data-theme='ink'] {
   --glow-a: rgba(37, 99, 235, 0.1);
   --glow-b: rgba(29, 78, 216, 0.06);
   --glass-fallback: rgba(255, 255, 255, 0.96);
+  --circuit: rgba(29, 78, 216, 0.12);
 }
 
 @layer base {
@@ -206,6 +208,100 @@ html[data-theme='ink'] {
   .snap-section {
     scroll-snap-align: start;
     scroll-snap-stop: always;
+  }
+}
+
+/*
+  Circuit backdrop (components/circuit-backdrop.tsx), fixed beneath the drifting glows.
+  A pulse is a single short dash on a copy of its trace (dasharray: 40px, then a gap longer than any trace);
+  sliding the dash offset from +40px to minus the trace length carries it from start to end.
+  The pulse travels during the first 70% of each cycle and the rest is a pause, so pulses come in bursts.
+*/
+.circuit {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.circuit-board {
+  stroke: var(--circuit);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.circuit-core {
+  fill: rgb(var(--accent) / 0.05);
+  stroke: rgb(var(--accent) / 0.18);
+  stroke-width: 1;
+  animation: circuit-breathe 5s ease-in-out infinite;
+}
+
+.circuit-pulse {
+  fill: none;
+  stroke: rgb(var(--accent) / 0.85);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 40px 4000px;
+  stroke-dashoffset: 40px;
+  animation-name: circuit-pulse;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+/* A wider, fainter copy under each pulse reads as glow without a costly blur filter. */
+.circuit-pulse--glow {
+  stroke: rgb(var(--accent) / 0.2);
+  stroke-width: 6;
+}
+
+.circuit-arrival {
+  fill: rgb(var(--accent) / 0.5);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: circuit-arrival;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+}
+
+/* With reduced motion the board is a still picture: pulses rest before their trace starts, so they are hidden. */
+@media (prefers-reduced-motion: reduce) {
+  .circuit * {
+    animation: none !important;
+  }
+}
+
+@keyframes circuit-pulse {
+  70%,
+  100% {
+    stroke-dashoffset: calc(-1 * var(--len));
+  }
+}
+
+/* The pulse's head reaches the via at about 65% of the cycle. */
+@keyframes circuit-arrival {
+  0%,
+  62% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  67% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+@keyframes circuit-breathe {
+  50% {
+    fill: rgb(var(--accent) / 0.14);
   }
 }
 

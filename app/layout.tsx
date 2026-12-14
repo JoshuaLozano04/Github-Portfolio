@@ -3,6 +3,7 @@ import { Archivo } from 'next/font/google';
 import './globals.css';
 import { portfolioCopy } from '@/data/portfolio';
 import { PortfolioShell } from '@/components/portfolio-shell';
+import { CircuitBackdrop } from '@/components/circuit-backdrop';
 import { ThemeProvider } from '@/components/theme-provider';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
+        <CircuitBackdrop />
         <ThemeProvider>
           <PortfolioShell copy={portfolioCopy}>{children}</PortfolioShell>
         </ThemeProvider>
