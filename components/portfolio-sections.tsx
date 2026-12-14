@@ -28,7 +28,7 @@ import {
 import { usePortfolio } from '@/components/portfolio-shell';
 import { BentoGrid, LinkButton, ProjectTile, SegmentedTabs, SkillGroups, StackedTabPanels, Tile, TileLabel, pageWidth, revealProps, type StackGroup } from '@/components/bento';
 import { GitHubContributions } from '@/components/github-contributions';
-import type { Project } from '@/data/portfolio';
+import type { Experience, Project } from '@/data/portfolio';
 import { SECTION_IDS } from '@/lib/sections';
 
 const GITHUB_USERNAME = 'JoshuaLozano04';
@@ -343,38 +343,72 @@ function FactTile({ index, icon, label, children }: { index: number; icon: React
   );
 }
 
-const overviewTabs = [
-  { id: 'focus', label: 'Quick overview', items: focusAreas },
-  { id: 'strengths', label: 'How I work', items: strengths }
-];
-
-/* Focus areas and working strengths share one tile; tabs swap between them. */
+/* Focus areas, working strengths and work experience share one tile; tabs swap between them,
+   so adding experience does not make the About screen taller. */
 function OverviewTile() {
+  const { copy } = usePortfolio();
+  const overviewTabs = [
+    { id: 'focus', label: 'Quick overview', content: <DescriptionGrid items={focusAreas} /> },
+    { id: 'strengths', label: 'How I work', content: <DescriptionGrid items={strengths} /> },
+    { id: 'experience', label: 'Experience', content: <ExperienceList jobs={copy.experience} /> }
+  ];
   const [activeId, setActiveId] = useState(overviewTabs[0].id);
 
   return (
     <Tile index={4} className="md:col-span-6 lg:col-span-12">
       <SegmentedTabs idPrefix="overview" label="About details" tabs={overviewTabs} activeId={activeId} onChange={setActiveId} />
       <div className="mt-5">
-        <StackedTabPanels
-          idPrefix="overview"
-          activeId={activeId}
-          panels={overviewTabs.map((tab) => ({
-            id: tab.id,
-            content: (
-              <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-                {tab.items.map((item) => (
-                  <div key={item.title}>
-                    <dt className="font-semibold">{item.title}</dt>
-                    <dd className="mt-1 text-sm leading-relaxed text-fg-muted">{item.description}</dd>
-                  </div>
-                ))}
-              </dl>
-            )
-          }))}
-        />
+        <StackedTabPanels idPrefix="overview" activeId={activeId} panels={overviewTabs.map(({ id, content }) => ({ id, content }))} />
       </div>
     </Tile>
+  );
+}
+
+function DescriptionGrid({ items }: { items: { title: string; description: string }[] }) {
+  return (
+    <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((item) => (
+        <div key={item.title}>
+          <dt className="font-semibold">{item.title}</dt>
+          <dd className="mt-1 text-sm leading-relaxed text-fg-muted">{item.description}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/* Each job as: logo and company on top, then a connector line down to the role and its dates. */
+function ExperienceList({ jobs }: { jobs: Experience[] }) {
+  return (
+    <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+      {jobs.map((job) => (
+        <li key={`${job.company}-${job.role}`}>
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent/15 font-semibold text-accent">
+              {job.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={job.logo} alt="" className="h-full w-full bg-white object-contain p-1" />
+              ) : (
+                <span aria-hidden="true">{job.company.charAt(0)}</span>
+              )}
+            </span>
+            <p className="font-semibold">{job.company}</p>
+          </div>
+          {/* The line sits under the logo's center (h-11 → 22px) and bends right into the role. */}
+          <div className="ml-[21px] flex">
+            <span aria-hidden="true" className="mb-[0.7rem] w-4 shrink-0 rounded-bl-md border-b-2 border-l-2 border-accent/40 pt-3" />
+            <div className="pl-3 pt-3">
+              <p className="font-medium">{job.role}</p>
+              {job.start ? (
+                <p className="mt-0.5 text-sm text-fg-muted">
+                  {job.start} – {job.end ?? 'Present'}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
