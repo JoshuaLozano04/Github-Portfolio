@@ -63,36 +63,6 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
     return () => observer.disconnect();
   }, []);
 
-  // Cursor spotlight: one listener feeds --mx/--my to whichever .spotlight tile is under a mouse pointer,
-  // at most once per frame, since each update restyles and repaints the tile.
-  useEffect(() => {
-    let frameId = 0;
-    let latest: PointerEvent | null = null;
-
-    const update = () => {
-      frameId = 0;
-      const event = latest;
-      if (!event) return;
-      const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('.spotlight') : null;
-      if (!tile) return;
-      const bounds = tile.getBoundingClientRect();
-      tile.style.setProperty('--mx', `${event.clientX - bounds.left}px`);
-      tile.style.setProperty('--my', `${event.clientY - bounds.top}px`);
-    };
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return;
-      latest = event;
-      if (!frameId) frameId = requestAnimationFrame(update);
-    };
-
-    document.addEventListener('pointermove', handlePointerMove, { passive: true });
-    return () => {
-      cancelAnimationFrame(frameId);
-      document.removeEventListener('pointermove', handlePointerMove);
-    };
-  }, []);
-
   const value = useMemo<PortfolioContextValue>(() => ({ theme, toggleTheme, copy }), [copy, theme, toggleTheme]);
   const activeNav = sections[activeIndex]?.nav ?? null;
   const showScrollTop = sections.length > 0 && activeIndex === sections.length - 1;

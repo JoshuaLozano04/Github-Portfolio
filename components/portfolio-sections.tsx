@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useInView, useReducedMotion, useSpring } from 'framer-motion';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronDown, GraduationCap, Mail, MapPin } from 'lucide-react';
 import { FaAws, FaGithub, FaJava, FaLinkedinIn } from 'react-icons/fa6';
@@ -159,7 +159,7 @@ function HeroSection() {
       <BentoGrid>
         {/* The hero animates with CSS (tile-in, word-mask) so it is visible before JavaScript loads. */}
         <div
-          className="glass spotlight tile-in flex flex-col justify-between gap-10 rounded-tile p-7 md:col-span-4 md:p-9 lg:col-span-8 lg:p-10"
+          className="glass tile-in flex flex-col justify-between gap-10 rounded-tile p-7 md:col-span-4 md:p-9 lg:col-span-8 lg:p-10"
           style={staggerStyle(0)}
         >
           <div>
@@ -186,7 +186,7 @@ function HeroSection() {
         </div>
 
         <div className="glass tile-in rounded-tile p-2 md:col-span-2 lg:col-span-4" style={staggerStyle(1)}>
-          <TiltCard className="relative h-full overflow-hidden rounded-[14px]">
+          <div className="relative h-full overflow-hidden rounded-[14px]">
             {/*
               Two versions of the same studio portrait, one per theme. The original's dark grey backdrop
               suits dark mode, where a soft-light blue wash pulls it toward the site palette and the dark
@@ -207,7 +207,7 @@ function HeroSection() {
             />
             <span aria-hidden="true" className="absolute inset-0 hidden bg-[linear-gradient(160deg,rgba(37,99,235,0.3),rgba(30,58,138,0.15)_60%,transparent)] mix-blend-soft-light dark:block" />
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-canvas/80 to-transparent dark:block" />
-          </TiltCard>
+          </div>
         </div>
       </BentoGrid>
 
@@ -267,31 +267,6 @@ function RoleCycler({ phrases }: { phrases: string[] }) {
   );
 }
 
-/* Tilts its content toward the mouse with a spring; does nothing for touch or reduced motion. */
-function TiltCard({ className, children }: { className: string; children: ReactNode }) {
-  const reduceMotion = useReducedMotion();
-  const rotateX = useSpring(0, { stiffness: 180, damping: 18 });
-  const rotateY = useSpring(0, { stiffness: 180, damping: 18 });
-
-  return (
-    <motion.div
-      className={className}
-      style={{ rotateX, rotateY, transformPerspective: 900 }}
-      onPointerMove={(event) => {
-        if (reduceMotion || event.pointerType !== 'mouse') return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        rotateY.set(((event.clientX - bounds.left) / bounds.width - 0.5) * 12);
-        rotateX.set(-((event.clientY - bounds.top) / bounds.height - 0.5) * 12);
-      }}
-      onPointerLeave={() => {
-        rotateX.set(0);
-        rotateY.set(0);
-      }}
-    >
-      {children}
-    </motion.div>
-  );
-}
 
 /* ───────────────────────────── About ──────────────────────────── */
 
@@ -340,7 +315,7 @@ function AboutSection() {
 /* Small fact tile: icon beside a label and value, vertically centered. */
 function FactTile({ index, icon, label, children }: { index: number; icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <motion.div className="glass spotlight flex items-center gap-4 rounded-tile p-6" {...revealProps(index)}>
+    <motion.div className="glass flex items-center gap-4 rounded-tile p-6" {...revealProps(index)}>
       <motion.span
         className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent/15 text-accent [&>svg]:h-[18px] [&>svg]:w-[18px]"
         whileHover={{ rotate: [0, -12, 12, 0], transition: { duration: 0.5 } }}
@@ -532,7 +507,7 @@ function ContactSection() {
   return (
     <SnapSection id={SECTION_IDS.contact} nav={SECTION_IDS.contact} labelledBy="contact-title">
       <motion.div className="glow-ring mx-auto max-w-3xl" {...revealProps(0)}>
-        <div className="spotlight rounded-[19px] bg-canvas/95 px-6 py-14 text-center md:px-14 md:py-20">
+        <div className="rounded-[19px] bg-canvas/95 px-6 py-14 text-center md:px-14 md:py-20">
           <h2 id="contact-title" className="w-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
             {copy.hero.ctaTitle}
           </h2>

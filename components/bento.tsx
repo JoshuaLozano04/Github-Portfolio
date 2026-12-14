@@ -54,7 +54,7 @@ type TileProps = {
 
 export function Tile({ children, className = '', index = 0, labelledBy }: TileProps) {
   return (
-    <motion.section className={`glass spotlight rounded-tile p-6 ${className}`} aria-labelledby={labelledBy} {...revealProps(index)}>
+    <motion.section className={`glass rounded-tile p-6 ${className}`} aria-labelledby={labelledBy} {...revealProps(index)}>
       {children}
     </motion.section>
   );
@@ -185,7 +185,7 @@ export function StackLine({ tech }: { tech: string[] }) {
 export function ProjectTile({ project, index }: { project: Project; index: number }) {
   return (
     <motion.div className="grid" {...revealProps(index)}>
-      <article className="glass spotlight flex flex-col gap-3 rounded-tile p-3.5 transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-accent/30">
+      <article className="glass flex flex-col gap-3 rounded-tile p-3.5 transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-accent/30">
         <ProjectMedia project={project} />
         <div className="flex flex-1 flex-col gap-2.5 px-1 pb-1">
           <h4 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h4>

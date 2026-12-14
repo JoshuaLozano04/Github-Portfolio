@@ -141,31 +141,6 @@ html[data-theme='ink'] {
     }
   }
 
-  /*
-    Cursor spotlight on glass tiles. The shell sets --mx/--my on whichever .spotlight is under the pointer.
-    Uses an inset box-shadow-free overlay so it never affects layout.
-  */
-  .spotlight {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .spotlight::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), rgb(var(--accent) / 0.13), transparent 65%);
-    transition: opacity 300ms ease;
-  }
-
-  .spotlight:hover::before {
-    opacity: 1;
-  }
-
   /* Hero name: each word slides up out of its own mask, staggered by --w. CSS-only so it plays before hydration. */
   .word-mask {
     display: inline-block;
