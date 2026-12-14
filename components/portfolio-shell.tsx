@@ -36,43 +36,43 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
     document.documentElement.lang = "en";
   }, []);
 
-  // Track which full-screen section is in view: it drives the nav highlight and the scroll-to-top button.
+  /*
+    Track which full-screen section is in view: it drives the nav highlight and the scroll-to-top button.
+    The active section is the one crossing a thin band 40% down the screen. An IntersectionObserver reports
+    that off the main thread; measuring every section on each scroll frame forced a layout mid-scroll.
+    Sections are at least a screen tall, so the last one always reaches the band at the bottom of the page.
+  */
   useEffect(() => {
     const elements = Array.from(document.querySelectorAll<HTMLElement>('[data-snap-section]'));
     setSections(elements.map((element) => ({ id: element.id, nav: element.dataset.nav ?? null })));
 
-    const update = () => {
-      const marker = window.innerHeight * 0.4;
-      const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      let current = 0;
-      elements.forEach((element, index) => {
-        if (element.getBoundingClientRect().top <= marker) current = index;
-      });
-      // The last section can be shorter than the screen and never reach the marker.
-      setActiveIndex(nearBottom && window.scrollY > 0 ? elements.length - 1 : current);
-    };
+    const crossingBand = new Set<number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const index = elements.indexOf(entry.target as HTMLElement);
+          if (entry.isIntersecting) crossingBand.add(index);
+          else crossingBand.delete(index);
+        });
+        if (crossingBand.size > 0) setActiveIndex(Math.max(...crossingBand));
+      },
+      { rootMargin: '-40% 0px -59% 0px' }
+    );
 
-    let frameId = 0;
-    const handleScroll = () => {
-      cancelAnimationFrame(frameId);
-      frameId = window.requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll);
-
-    return () => {
-      cancelAnimationFrame(frameId);
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-    };
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
   }, []);
 
-  // Cursor spotlight: one listener feeds --mx/--my to whichever .spotlight tile is under a mouse pointer.
+  // Cursor spotlight: one listener feeds --mx/--my to whichever .spotlight tile is under a mouse pointer,
+  // at most once per frame, since each update restyles and repaints the tile.
   useEffect(() => {
-    const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return;
+    let frameId = 0;
+    let latest: PointerEvent | null = null;
+
+    const update = () => {
+      frameId = 0;
+      const event = latest;
+      if (!event) return;
       const tile = event.target instanceof Element ? event.target.closest<HTMLElement>('.spotlight') : null;
       if (!tile) return;
       const bounds = tile.getBoundingClientRect();
@@ -80,8 +80,17 @@ export function PortfolioShell({ copy, children }: PortfolioShellProps) {
       tile.style.setProperty('--my', `${event.clientY - bounds.top}px`);
     };
 
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      latest = event;
+      if (!frameId) frameId = requestAnimationFrame(update);
+    };
+
     document.addEventListener('pointermove', handlePointerMove, { passive: true });
-    return () => document.removeEventListener('pointermove', handlePointerMove);
+    return () => {
+      cancelAnimationFrame(frameId);
+      document.removeEventListener('pointermove', handlePointerMove);
+    };
   }, []);
 
   const value = useMemo<PortfolioContextValue>(() => ({ theme, toggleTheme, copy }), [copy, theme, toggleTheme]);

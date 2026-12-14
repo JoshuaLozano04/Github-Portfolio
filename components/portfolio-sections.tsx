@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion, useSpring } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useInView, useReducedMotion, useSpring } from 'framer-motion';
 import type { CSSProperties, ReactNode } from 'react';
 import { ChevronDown, GraduationCap, Mail, MapPin } from 'lucide-react';
 import { FaAws, FaGithub, FaJava, FaLinkedinIn } from 'react-icons/fa6';
@@ -222,15 +222,20 @@ function HeroSection() {
   );
 }
 
-/* Types out each phrase, pauses, deletes it, then moves to the next. Screen readers get the first phrase only. */
+/*
+  Types out each phrase, pauses, deletes it, then moves to the next. Screen readers get the first phrase only.
+  Pauses while the hero is off screen, so it is not re-rendering and repainting text nobody sees.
+*/
 function RoleCycler({ phrases }: { phrases: string[] }) {
   const reduceMotion = useReducedMotion();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const inView = useInView(ref);
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [length, setLength] = useState(phrases[0].length);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (reduceMotion) return;
+    if (reduceMotion || !inView) return;
 
     const phrase = phrases[phraseIndex];
     const fullyTyped = !deleting && length === phrase.length;
@@ -249,10 +254,10 @@ function RoleCycler({ phrases }: { phrases: string[] }) {
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [deleting, length, phraseIndex, phrases, reduceMotion]);
+  }, [deleting, inView, length, phraseIndex, phrases, reduceMotion]);
 
   return (
-    <p className="min-h-[1.6em] text-fg-muted">
+    <p ref={ref} className="min-h-[1.6em] text-fg-muted">
       <span className="sr-only">{phrases[0]}</span>
       <span aria-hidden="true">
         {phrases[phraseIndex].slice(0, length)}
@@ -527,7 +532,7 @@ function ContactSection() {
   return (
     <SnapSection id={SECTION_IDS.contact} nav={SECTION_IDS.contact} labelledBy="contact-title">
       <motion.div className="glow-ring mx-auto max-w-3xl" {...revealProps(0)}>
-        <div className="spotlight rounded-[19px] bg-canvas/95 px-6 py-14 text-center backdrop-blur-xl md:px-14 md:py-20">
+        <div className="spotlight rounded-[19px] bg-canvas/95 px-6 py-14 text-center md:px-14 md:py-20">
           <h2 id="contact-title" className="w-display text-[clamp(2.25rem,5vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.035em]">
             {copy.hero.ctaTitle}
           </h2>

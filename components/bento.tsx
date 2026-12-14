@@ -7,11 +7,17 @@ import { Gamepad2, Globe, Monitor, Smartphone, Sparkles } from 'lucide-react';
 import type { Project, ProjectCategory } from '@/data/portfolio';
 import { ImageCarousel } from '@/components/image-carousel';
 import { premiumEase } from '@/lib/motion';
+import { TabPanelActiveContext } from '@/lib/tab-panel';
 
 /*
   Presentational primitives for the bento layout.
   Tiles are the only glass surfaces. They animate in every time their section comes into view
   (viewport `once: false`), so each section lock replays its entrance.
+
+  Performance rule for these animations: animate only `opacity` and a whole `transform` string.
+  framer-motion hands exactly those to the browser's compositor, so they stay smooth while the page
+  scrolls. Shorthand values such as `y` and `scale` are stepped by JavaScript on the main thread
+  every frame, and they stuttered whenever a section entrance overlapped a scroll.
 */
 
 export const pageWidth = 'mx-auto w-[min(1200px,calc(100%-32px))]';
@@ -19,12 +25,12 @@ export const pageWidth = 'mx-auto w-[min(1200px,calc(100%-32px))]';
 /* How much of an element must be visible before it plays its entrance. */
 const REVEAL_VIEWPORT = { amount: 0.25 } as const;
 
+// Scale is left out on purpose: scaling a blurred glass tile changes the blurred area on every frame.
 const tileVariants: Variants = {
-  hidden: { opacity: 0, y: 28, scale: 0.97 },
+  hidden: { opacity: 0, transform: 'translateY(28px)' },
   visible: (index: number = 0) => ({
     opacity: 1,
-    y: 0,
-    scale: 1,
+    transform: 'translateY(0px)',
     transition: { duration: 0.65, delay: index * 0.08, ease: premiumEase }
   })
 };
@@ -85,8 +91,8 @@ const chipListVariants: Variants = {
 };
 
 const chipVariants: Variants = {
-  hidden: { opacity: 0, y: 10, scale: 0.85 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 24 } }
+  hidden: { opacity: 0, transform: 'translateY(10px) scale(0.85)' },
+  visible: { opacity: 1, transform: 'translateY(0px) scale(1)', transition: { duration: 0.45, ease: premiumEase } }
 };
 
 /* Skill groups side by side as compact chips that pop in one by one when the list comes into view. */
@@ -117,7 +123,10 @@ const categoryIcons: Record<ProjectCategory, ComponentType<{ className?: string;
   Game: Gamepad2
 };
 
-/* Screenshots (carousel or single image), or a gently floating category icon for projects without any. */
+/*
+  Screenshots (carousel or single image), or a gently floating category icon for projects without any.
+  The float is a CSS animation (float-icon in globals.css) so it runs on the compositor, not every frame in JS.
+*/
 export function ProjectMedia({ project }: { project: Project }) {
   const images = Array.isArray(project.image) ? project.image : typeof project.image === 'string' ? [project.image] : [];
 
@@ -128,7 +137,7 @@ export function ProjectMedia({ project }: { project: Project }) {
     content = (
       <div className="aspect-[16/9] p-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={images[0]} alt={`${project.title} preview`} loading="lazy" className="h-full w-full object-contain" />
+        <img src={images[0]} alt={`${project.title} preview`} loading="lazy" decoding="async" className="h-full w-full object-contain" />
       </div>
     );
   } else {
@@ -136,14 +145,12 @@ export function ProjectMedia({ project }: { project: Project }) {
     content = (
       <div className="grid aspect-[16/9] place-items-center bg-accent/[0.06]">
         <div className="grid justify-items-center gap-2 text-center">
-          <motion.span
+          <span
             aria-hidden="true"
-            className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent"
-            animate={{ y: [0, -8, 0], rotate: [0, -4, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+            className="grid h-14 w-14 animate-[float-icon_4s_ease-in-out_infinite] place-items-center rounded-2xl bg-accent/15 text-accent"
           >
             <Icon className="h-7 w-7" />
-          </motion.span>
+          </span>
           <span className="text-sm text-fg-muted">{project.year} project</span>
         </div>
       </div>
@@ -174,23 +181,22 @@ export function StackLine({ tech }: { tech: string[] }) {
   );
 }
 
+/* The entrance runs on a wrapper and the hover lift is a CSS transition on the tile, so the two transforms never fight. */
 export function ProjectTile({ project, index }: { project: Project; index: number }) {
   return (
-    <motion.article
-      className="glass spotlight flex flex-col gap-3 rounded-tile p-3.5 transition-[border-color] duration-300 hover:border-accent/30"
-      {...revealProps(index)}
-      whileHover={{ y: -4, transition: { duration: 0.25, ease: premiumEase } }}
-    >
-      <ProjectMedia project={project} />
-      <div className="flex flex-1 flex-col gap-2.5 px-1 pb-1">
-        <h4 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h4>
-        <ProjectMeta project={project} />
-        <p className="text-[0.95rem] leading-relaxed text-fg-muted">{project.summary}</p>
-        <div className="mt-auto pt-1">
-          <StackLine tech={project.tech} />
+    <motion.div className="grid" {...revealProps(index)}>
+      <article className="glass spotlight flex flex-col gap-3 rounded-tile p-3.5 transition-[transform,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-accent/30">
+        <ProjectMedia project={project} />
+        <div className="flex flex-1 flex-col gap-2.5 px-1 pb-1">
+          <h4 className="text-lg font-semibold leading-snug tracking-[-0.01em]">{project.title}</h4>
+          <ProjectMeta project={project} />
+          <p className="text-[0.95rem] leading-relaxed text-fg-muted">{project.summary}</p>
+          <div className="mt-auto pt-1">
+            <StackLine tech={project.tech} />
+          </div>
         </div>
-      </div>
-    </motion.article>
+      </article>
+    </motion.div>
   );
 }
 
@@ -203,10 +209,11 @@ type LinkButtonProps = {
 };
 
 export function LinkButton({ href, label, icon, variant = 'glass', external = false }: LinkButtonProps) {
+  // Link buttons always sit inside a tile or panel that already blurs the backdrop, so they skip a blur of their own.
   const styles =
     variant === 'primary'
       ? 'bg-accent-gradient text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,0.55)] hover:brightness-110'
-      : 'glass text-fg hover:border-accent/40';
+      : 'glass-flat text-fg hover:border-accent/40';
 
   return (
     <motion.a
@@ -286,6 +293,8 @@ export function SegmentedTabs({ idPrefix, label, tabs, activeId, onChange }: Tab
   Panels for SegmentedTabs. Every panel is rendered in the same grid cell, so the block is always as tall
   as its tallest panel and switching tabs never changes the layout height; the active panel fades and
   slides in while the others are hidden and made inert.
+  Once a panel has faded out it also turns visibility: hidden (after a delay matching the fade), so the
+  browser stops painting it and the glass tiles inside it stop blurring the backdrop.
 */
 export function StackedTabPanels({ idPrefix, activeId, panels }: { idPrefix: string; activeId: string; panels: { id: string; content: ReactNode }[] }) {
   const activeIndex = panels.findIndex((panel) => panel.id === activeId);
@@ -302,12 +311,12 @@ export function StackedTabPanels({ idPrefix, activeId, panels }: { idPrefix: str
             aria-labelledby={`${idPrefix}-tab-${panel.id}`}
             aria-hidden={!active}
             inert={!active}
-            className={`[grid-area:stack] ${active ? '' : 'pointer-events-none'}`}
+            className={`transition-[visibility] duration-0 [grid-area:stack] ${active ? 'visible' : 'pointer-events-none invisible delay-[350ms]'}`}
             initial={false}
-            animate={{ opacity: active ? 1 : 0, x: active ? 0 : index < activeIndex ? -32 : 32 }}
+            animate={{ opacity: active ? 1 : 0, transform: `translateX(${active ? 0 : index < activeIndex ? -32 : 32}px)` }}
             transition={{ duration: 0.35, ease: premiumEase }}
           >
-            {panel.content}
+            <TabPanelActiveContext.Provider value={active}>{panel.content}</TabPanelActiveContext.Provider>
           </motion.div>
         );
       })}

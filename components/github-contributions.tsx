@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
 import type { GitHubContributionData } from '@/lib/github-card';
 
@@ -83,72 +83,101 @@ export function GitHubContributions({ username }: { username: string }) {
   );
 }
 
-/* Fills in week by week, left to right, each time it scrolls into view. */
+/*
+  Fills in left to right, week by week, each time it scrolls into view.
+  The whole grid is revealed by one clip-path transition rather than ~370 cells each animating on their own:
+  per-cell transitions gave every cell its own compositor layer for the length of the entrance.
+  The 2rem weekday-label column stays visible throughout.
+*/
 function CalendarGrid({ data }: { data: GitHubContributionData }) {
   const columnCount = useMemo(() => Math.max(...data.days.map((day) => day.col)) + 1, [data.days]);
   const reduceMotion = useReducedMotion();
   const [inView, setInView] = useState(false);
   const filled = inView || reduceMotion;
 
+  // Built once per data set, so toggling the reveal on scroll does not re-render every cell.
+  const cells = useMemo(
+    () =>
+      data.days.map((day) => (
+        <span
+          key={day.date}
+          title={`${day.date}: level ${day.level}`}
+          className={`aspect-square rounded-[3px] ${LEVEL_CLASSES[day.level] ?? LEVEL_CLASSES[0]}`}
+          style={{ gridRow: day.row + 2, gridColumn: day.col + 2 }}
+        />
+      )),
+    [data.days]
+  );
+
   return (
+    // The viewport is watched on this unclipped wrapper: watching the clipped grid itself would see only its
+    // visible 2rem column, so it would never count as in view and the reveal would never start.
     <motion.div
       onViewportEnter={() => setInView(true)}
       onViewportLeave={() => setInView(false)}
       viewport={{ amount: 0.3 }}
       role="img"
       aria-label={`${data.totalContributions} GitHub contributions in the last year`}
-      className="grid min-w-[640px] gap-[3px]"
-      style={{ gridTemplateColumns: `2rem repeat(${columnCount}, minmax(0, 1fr))`, gridTemplateRows: 'auto repeat(7, auto)' }}
+      className="min-w-[640px]"
     >
-      {data.monthLabels.map((month) => (
-        <span
-          key={`${month.name}-${month.colIndex}`}
-          className="truncate text-xs text-fg-muted"
-          style={{ gridRow: 1, gridColumn: `${month.colIndex + 2} / span ${Math.max(month.colspan, 1)}` }}
-        >
-          {month.colspan >= 2 ? month.name : ''}
-        </span>
-      ))}
+      <div
+        className={`grid gap-[3px] ${filled ? 'transition-[clip-path] duration-[900ms] ease-out' : ''}`}
+        style={{
+          gridTemplateColumns: `2rem repeat(${columnCount}, minmax(0, 1fr))`,
+          gridTemplateRows: 'auto repeat(7, auto)',
+          clipPath: filled ? 'inset(0 0 0 0)' : 'inset(0 calc(100% - 2rem) 0 0)'
+        }}
+      >
+        {data.monthLabels.map((month) => (
+          <span
+            key={`${month.name}-${month.colIndex}`}
+            className="truncate text-xs text-fg-muted"
+            style={{ gridRow: 1, gridColumn: `${month.colIndex + 2} / span ${Math.max(month.colspan, 1)}` }}
+          >
+            {month.colspan >= 2 ? month.name : ''}
+          </span>
+        ))}
 
-      {WEEKDAY_LABELS.map(({ row, label }) => (
-        <span key={label} className="self-center text-xs leading-none text-fg-muted" style={{ gridRow: row + 2, gridColumn: 1 }}>
-          {label}
-        </span>
-      ))}
+        {WEEKDAY_LABELS.map(({ row, label }) => (
+          <span key={label} className="self-center text-xs leading-none text-fg-muted" style={{ gridRow: row + 2, gridColumn: 1 }}>
+            {label}
+          </span>
+        ))}
 
-      {data.days.map((day) => (
-        <span
-          key={day.date}
-          title={`${day.date}: level ${day.level}`}
-          className={`aspect-square rounded-[3px] transition-[opacity,transform] duration-500 ease-out ${LEVEL_CLASSES[day.level] ?? LEVEL_CLASSES[0]} ${
-            filled ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
-          }`}
-          style={{ gridRow: day.row + 2, gridColumn: day.col + 2, transitionDelay: filled ? `${day.col * 14 + day.row * 6}ms` : '0ms' }}
-        />
-      ))}
+        {cells}
+      </div>
     </motion.div>
   );
 }
 
-/* Counts up from zero whenever it comes into view; GitHub's total arrives as text such as "1,204". */
+/*
+  Counts up from zero whenever it comes into view; GitHub's total arrives as text such as "1,204".
+  Each step writes the text directly instead of setting React state, so counting does not re-render every frame.
+*/
 function CountUp({ value, className }: { value: string; className: string }) {
   const target = Number(value.replace(/[^\d]/g, '')) || 0;
   const reduceMotion = useReducedMotion();
   const [inView, setInView] = useState(false);
-  const [shown, setShown] = useState(target);
+  const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
+    // Update the text node React rendered (rather than replacing it), so React's own updates still land.
+    const textNode = ref.current?.firstChild;
+    if (!textNode) return;
+    const show = (count: number) => {
+      textNode.nodeValue = Math.round(count).toLocaleString('en-US');
+    };
     if (reduceMotion || !inView) {
-      setShown(target);
+      show(target);
       return;
     }
-    const controls = animate(0, target, { duration: 1.4, ease: [0.22, 1, 0.36, 1], onUpdate: (latest) => setShown(Math.round(latest)) });
+    const controls = animate(0, target, { duration: 1.4, ease: [0.22, 1, 0.36, 1], onUpdate: show });
     return () => controls.stop();
   }, [inView, reduceMotion, target]);
 
   return (
-    <motion.span className={className} onViewportEnter={() => setInView(true)} onViewportLeave={() => setInView(false)}>
-      {shown.toLocaleString('en-US')}
+    <motion.span ref={ref} className={className} onViewportEnter={() => setInView(true)} onViewportLeave={() => setInView(false)}>
+      {target.toLocaleString('en-US')}
     </motion.span>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useInView } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { premiumEase } from '@/lib/motion';
+import { useTabPanelActive } from '@/lib/tab-panel';
 
 const TRANSITION_SECONDS = 0.5;
 const MIN_GAP_MS = 220;
@@ -14,6 +15,11 @@ export function ImageCarousel({ images, title, interval = 5200 }: { images: stri
   const [isPaused, setIsPaused] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const lastActionAt = useRef(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Autoplay only while someone can see the carousel: on screen and in the visible tab panel.
+  const inView = useInView(rootRef, { amount: 0.3 });
+  const panelActive = useTabPanelActive();
+  const autoplay = inView && panelActive && !isPaused;
 
   const imageCount = images.length;
   const animationLockMs = Math.round(TRANSITION_SECONDS * 1000);
@@ -50,7 +56,7 @@ export function ImageCarousel({ images, title, interval = 5200 }: { images: stri
   }, [animationLockMs, isAnimating]);
 
   useEffect(() => {
-    if (imageCount <= 1 || isPaused || isAnimating) return;
+    if (imageCount <= 1 || !autoplay || isAnimating) return;
 
     const timer = setInterval(() => {
       const now = Date.now();
@@ -63,10 +69,11 @@ export function ImageCarousel({ images, title, interval = 5200 }: { images: stri
     }, interval);
 
     return () => clearInterval(timer);
-  }, [imageCount, interval, isPaused, isAnimating]);
+  }, [autoplay, imageCount, interval, isAnimating]);
 
   return (
     <div
+      ref={rootRef}
       role="group"
       aria-roledescription="carousel"
       aria-label={`${title} screenshots`}
@@ -106,6 +113,7 @@ export function ImageCarousel({ images, title, interval = 5200 }: { images: stri
               src={images[activeIndex]}
               alt={`${title} preview ${activeIndex + 1}`}
               className="h-full w-full object-contain"
+              decoding="async"
               draggable={false}
             />
           </motion.div>
