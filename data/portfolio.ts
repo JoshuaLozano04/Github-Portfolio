@@ -10,6 +10,17 @@ export type Project = {
   image?: string | string[] | null;
 };
 
+export type Experience = {
+  role: string;
+  company: string;
+  /** Path under /public, e.g. '/images/experience/direc.png'. Without one, the company's initial is shown. */
+  logo?: string;
+  /** Display text such as 'Jun 2026'. The date line is hidden until a start is set. */
+  start?: string;
+  /** Leave out while the role is ongoing; it then reads 'Present'. */
+  end?: string;
+};
+
 export type LocaleCopy = {
   nav: {
     about: string;
@@ -51,6 +62,7 @@ export type LocaleCopy = {
     title: string;
     items: string[];
   }[];
+  experience: Experience[];
   projects: Project[];
 };
 
@@ -92,6 +104,9 @@ export const portfolioCopy: LocaleCopy = {
     { title: 'Database and Cloud', items: ['PostgreSQL', 'MySQL', 'MongoDB', 'AWS'] },
     { title: 'Core Work Skills', items: ['Leadership', 'Trainability', 'Computational thinking', 'Problem solving', 'Teamwork', 'Collaboration', 'AI development'] },
     { title: 'Education', items: ['PHINMA University of Pangasinan', 'Bachelor of Science in Information Technology', 'Major in Systems Development', '2023 - Present'] }
+  ],
+  experience: [
+    { role: 'AI Intern', company: 'Direc Business Technologies Inc.', logo: '/images/experience/direc.png', start: 'Nov 23, 2026' }
   ],
   projects: [
     { title: 'My Crew Manager', 
