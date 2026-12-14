@@ -162,7 +162,7 @@ function ProjectMeta({ project }: { project: Project }) {
   );
 }
 
-function StackLine({ tech }: { tech: string[] }) {
+export function StackLine({ tech }: { tech: string[] }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="Tech stack">
       {tech.map((item) => (
