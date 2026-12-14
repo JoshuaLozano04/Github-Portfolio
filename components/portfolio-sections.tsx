@@ -26,7 +26,7 @@ import {
   SiVercel
 } from 'react-icons/si';
 import { usePortfolio } from '@/components/portfolio-shell';
-import { BentoGrid, LinkButton, ProjectTile, SegmentedTabs, SkillGroups, StackedTabPanels, Tile, TileLabel, pageWidth, revealProps, type StackGroup } from '@/components/bento';
+import { BentoGrid, LinkButton, ProjectTile, SegmentedTabs, SkillGroups, StackLine, StackedTabPanels, Tile, TileLabel, pageWidth, revealProps, type StackGroup } from '@/components/bento';
 import { GitHubContributions } from '@/components/github-contributions';
 import type { Experience, Project } from '@/data/portfolio';
 import { SECTION_IDS } from '@/lib/sections';
@@ -81,8 +81,7 @@ const stackGroups: StackGroup[] = [
 const focusAreas = [
   { title: 'Full Stack Development', description: 'Building complete web applications from frontend to backend.' },
   { title: 'AI Applications', description: 'Exploring practical AI solutions and intelligent systems.' },
-  { title: 'Video Editing', description: 'Creating digital content with a focus on presentation and storytelling.' },
-  { title: 'Student Developer', description: 'BS Information Technology majoring in Systems Development.' }
+  { title: 'Video Editing', description: 'Creating digital content with a focus on presentation and storytelling.' }
 ];
 
 const strengths = [
@@ -189,16 +188,24 @@ function HeroSection() {
         <div className="glass tile-in rounded-tile p-2 md:col-span-2 lg:col-span-4" style={staggerStyle(1)}>
           <TiltCard className="relative h-full overflow-hidden rounded-[14px]">
             {/*
-              The studio portrait has a flat grey backdrop. A soft-light blue wash pulls it toward the
-              site palette, and in dark mode the dark suit fades into the tile so the photo has no hard bottom edge.
+              Two versions of the same studio portrait, one per theme. The original's dark grey backdrop
+              suits dark mode, where a soft-light blue wash pulls it toward the site palette and the dark
+              suit fades into the tile so the photo has no hard bottom edge. Light mode uses a copy with the
+              backdrop replaced by a light blue-grey gradient (profile-light.jpg), which needs no filters.
             */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/profile-light.jpg"
+              alt="Portrait of Melchizedek Joshua Lozano"
+              className="aspect-[4/3] h-full w-full object-cover object-[center_20%] dark:hidden md:aspect-auto"
+            />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/profile.jpg"
               alt="Portrait of Melchizedek Joshua Lozano"
-              className="aspect-[4/3] h-full w-full object-cover object-[center_20%] md:aspect-auto"
+              className="hidden aspect-[4/3] h-full w-full object-cover object-[center_20%] dark:block md:aspect-auto"
             />
-            <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(160deg,rgba(37,99,235,0.3),rgba(30,58,138,0.15)_60%,transparent)] mix-blend-soft-light" />
+            <span aria-hidden="true" className="absolute inset-0 hidden bg-[linear-gradient(160deg,rgba(37,99,235,0.3),rgba(30,58,138,0.15)_60%,transparent)] mix-blend-soft-light dark:block" />
             <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden h-1/3 bg-gradient-to-t from-canvas/80 to-transparent dark:block" />
           </TiltCard>
         </div>
@@ -365,8 +372,10 @@ function OverviewTile() {
 }
 
 function DescriptionGrid({ items }: { items: { title: string; description: string }[] }) {
+  // One column per item on wide screens (three or four), so a short list fills the row instead of leaving a gap.
+  const columns = items.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4';
   return (
-    <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+    <dl className={`grid gap-x-8 gap-y-5 ${columns}`}>
       {items.map((item) => (
         <div key={item.title}>
           <dt className="font-semibold">{item.title}</dt>
@@ -377,35 +386,49 @@ function DescriptionGrid({ items }: { items: { title: string; description: strin
   );
 }
 
-/* Each job as: logo and company on top, then a connector line down to the role and its dates. */
+/*
+  Each job as: logo and company on top, then a connector line down to the role and its dates on one line.
+  Kept compact on purpose: every overview tab is as tall as the tallest one, so a tall entry here
+  would leave empty space under the other tabs.
+*/
 function ExperienceList({ jobs }: { jobs: Experience[] }) {
   return (
-    <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+    <ul className="grid gap-y-5">
       {jobs.map((job) => (
-        <li key={`${job.company}-${job.role}`}>
-          <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent/15 font-semibold text-accent">
-              {job.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={job.logo} alt="" className="h-full w-full bg-white object-contain p-1" />
-              ) : (
-                <span aria-hidden="true">{job.company.charAt(0)}</span>
-              )}
-            </span>
-            <p className="font-semibold">{job.company}</p>
-          </div>
-          {/* The line sits under the logo's center (h-11 → 22px) and bends right into the role. */}
-          <div className="ml-[21px] flex">
-            <span aria-hidden="true" className="mb-[0.7rem] w-4 shrink-0 rounded-bl-md border-b-2 border-l-2 border-accent/40 pt-3" />
-            <div className="pl-3 pt-3">
-              <p className="font-medium">{job.role}</p>
-              {job.start ? (
-                <p className="mt-0.5 text-sm text-fg-muted">
-                  {job.start} – {job.end ?? 'Present'}
-                </p>
-              ) : null}
+        // Each job is one full-width row: the entry on the left, what the work was on the right.
+        <li key={`${job.company}-${job.role}`} className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent/15 text-sm font-semibold text-accent">
+                {job.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={job.logo} alt="" className="h-full w-full bg-white object-contain p-0.5" />
+                ) : (
+                  <span aria-hidden="true">{job.company.charAt(0)}</span>
+                )}
+              </span>
+              <p className="font-semibold">{job.company}</p>
+            </div>
+            {/* The line sits under the logo's center (h-9 → 18px) and bends right into the role. */}
+            <div className="ml-[17px] flex items-end">
+              <span aria-hidden="true" className="mb-[0.7rem] h-5 w-4 shrink-0 rounded-bl-md border-b-2 border-l-2 border-accent/40" />
+              <p className="pl-3 pt-1.5">
+                <span className="font-medium">{job.role}</span>
+                {job.start ? (
+                  <span className="text-sm text-fg-muted">
+                    {' · '}
+                    {job.start} – {job.end ?? 'Present'}
+                  </span>
+                ) : null}
+              </p>
             </div>
           </div>
+          {job.summary || job.tools?.length ? (
+            <div className="grid content-start gap-3">
+              {job.summary ? <p className="text-sm leading-relaxed text-fg-muted">{job.summary}</p> : null}
+              {job.tools?.length ? <StackLine tech={job.tools} /> : null}
+            </div>
+          ) : null}
         </li>
       ))}
     </ul>

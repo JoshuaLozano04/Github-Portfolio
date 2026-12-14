@@ -19,6 +19,10 @@ export type Experience = {
   start?: string;
   /** Leave out while the role is ongoing; it then reads 'Present'. */
   end?: string;
+  /** One or two sentences on the work, shown beside the entry. */
+  summary?: string;
+  /** Tools used in the role, shown as tags like a project's tech stack. */
+  tools?: string[];
 };
 
 export type LocaleCopy = {
@@ -106,7 +110,10 @@ export const portfolioCopy: LocaleCopy = {
     { title: 'Education', items: ['PHINMA University of Pangasinan', 'Bachelor of Science in Information Technology', 'Major in Systems Development', '2023 - Present'] }
   ],
   experience: [
-    { role: 'AI Intern', company: 'Direc Business Technologies Inc.', logo: '/images/experience/direc.png', start: 'Nov 23, 2026' }
+    { role: 'AI Intern', company: 'Direc Business Technologies Inc.', logo: '/images/experience/direc.png',
+      start: 'Nov 23, 2026',
+      summary: 'Building HR automation calls with PeopleNavee and Instadesk.',
+      tools: ['PeopleNavee', 'Instadesk'] }
   ],
   projects: [
     { title: 'My Crew Manager', 
